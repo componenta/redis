@@ -41,6 +41,20 @@ test('a serialized keyspace round trips without losing binary configuration', fu
         ->and($restored->key("\x80"))->toBe("p\x00:{\xff}:\x80");
 });
 
+test('reused and restored keyspaces keep each suffix independent', function (?string $tag, array $expected): void {
+    $original = new RedisKeyspace("p\x00", $tag);
+    $restored = unserialize(serialize($original), ['allowed_classes' => [RedisKeyspace::class]]);
+
+    foreach ([$original, clone $original, $restored] as $keyspace) {
+        foreach (['stream', '', "\x80{other}", 'stream'] as $index => $suffix) {
+            expect($keyspace->key($suffix))->toBe($expected[$index]);
+        }
+    }
+})->with([
+    'untagged' => [null, ["p\x00:stream", "p\x00:", "p\x00:\x80{other}", "p\x00:stream"]],
+    'tagged' => ["\xff", ["p\x00:{\xff}:stream", "p\x00:{\xff}:", "p\x00:{\xff}:\x80{other}", "p\x00:{\xff}:stream"]],
+]);
+
 test('restoring a keyspace rejects malformed or invalid persisted configuration', function (string $state): void {
     $serialized = sprintf('O:%d:"%s":%s', strlen(RedisKeyspace::class), RedisKeyspace::class, $state);
 

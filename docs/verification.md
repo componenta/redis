@@ -116,3 +116,50 @@ Initial regression floors in the central quality job are 94% PHP line coverage a
 ### Closure of the central Redis coverage target
 
 [CI 48972328748](https://github.com/componenta/redis/actions/runs/48972328748) confirmed the initial 94%/90% regression floors on revision 294e50d. [CI 48973399750](https://github.com/componenta/redis/actions/runs/48973399750) on d8d82cc5a8e568a923cdff75d2268ca7c26b521e passed all five jobs, with 312 tests, 1895 assertions, 95.2% PHP line coverage and a 98.64% mutation score (1452 tested, 20 uncovered out of 1472). The four additional cases verify preservation of definite server refusal codes and read-only classification after loss of a confirmed reply, without replay or a persisted mutation. No production source changed. The 95% line-coverage target is now measured, and the CI regression floor is raised to 95%; mutation minimum remains 90%. The new threshold requires its own CI result. Main remains unchanged. Exceptional/unreachable paths, independent performance comparison and release coordination remain open.
+
+## Reused keyspace optimization and consumer revalidation — 2026-12-12
+
+The 95%/90% floors subsequently passed in all five jobs at baseline `577091c30c50b5a1132c646fa4b2a2818e5d78e7`: [CI 48973831105](https://github.com/componenta/redis/actions/runs/48973831105). This change remains on `refactor/unify-redis-contracts`.
+
+`RedisKeyspace` now computes its immutable prefix/tag segment once during construction. Public properties, accepted inputs, binary key bytes and the two-field serialization format are unchanged. The cache holds one string, never suffixes or a growing map. It is restored by the existing validated constructor path. Lock and Rate Limiter retain keyspaces for repeated use; Queue uses one to construct its three stored keys, so a Queue operation speedup is not implied.
+
+This is a behavior-preserving refactor, not a bug fix with a fabricated RED. The original 111 core tests passed first. Two public reuse/clone/restoration dataset cases use literal binary expectations and pass against both the previous source and the candidate. Candidate `RedisKeyspace.php` SHA-256: `3583f87d162d9fcda627659bd6f2802a9e0b486bd117c31abc89cba5568f7c07`.
+
+| Local verification | Result |
+| --- | --- |
+| Core, PHP 8.5.13 / Pest 4.7.8 | 113 passed, 1,373 assertions |
+| Real standalone Redis 7.4.2 / phpredis 6.3.0 / Predis 3.8.0 | 186 passed, 387 assertions; no skipped cases |
+| Focused keyspace suite on previous and candidate source | 21 passed, 44 assertions on each |
+| Focused keyspace mutation, Xdebug 3.5.3 | 42/42 detected, 100%; one source file, no uncovered or surviving mutation |
+| PHPStan 2.4.0, maximum level; Composer strict validation | Passed |
+
+Focused mutation command: `XDEBUG_MODE=coverage php vendor/bin/pest tests/RedisKeyspaceTest.php --mutate --class='Componenta\Redis\RedisKeyspace' --no-cache --min=90`. An initial invocation also supplied `--everything`, which overrides the class filter in Pest's installed mutation plugin and generated unrelated uncovered mutations. That invocation was rejected as incorrectly scoped; it is not a full-library mutation result. Full-library coverage/mutation and PHP 8.4/topology acceptance remain the existing CI jobs, with unchanged thresholds.
+
+### Measured cost
+
+The same benchmark runs against the exact old and new source in separate PHP processes: seven alternating pairs, seven samples of 300,000 operations per scenario, 10,000 warm-up calls. PHP 8.5.13 CLI, OPcache CLI disabled, JIT disabled. Results consume the produced length and exact key bytes are checked separately. See [the reproducible comparison](../benchmarks/README.md).
+
+| Scenario | Median old ns/op | Median new ns/op | Median paired new/old ratio | Paired range |
+| --- | ---: | ---: | ---: | ---: |
+| Reused, untagged | 90.00 | 49.74 | 0.5855 | 0.5175–0.9060 |
+| Reused, tagged | 138.06 | 55.56 | 0.3993 | 0.3143–0.5623 |
+| Construction plus one untagged key | 218.85 | 228.36 | 1.1163 | 0.8170–1.6962 |
+| Construction plus one tagged key | 317.92 | 478.77 | 1.3798 | 1.0207–1.8958 |
+
+Medians of individual timings and medians of paired ratios are distinct statistics. The shared runtime was noisy: the reliable direction is faster repeated key assembly, with additional construction work. These are method-level measurements, not Redis request or consumer throughput gains. Retained allocation increased by 72 bytes per object for both short-prefix fixtures. That is a before/after delta of equal retained-object batches, not an absolute object-size claim; the additional string's cost grows with prefix/tag length.
+
+A separate Lock comparison held its consumer revision, transport, configuration and Redis server fixed and changed only the loaded keyspace source. Five alternating pairs, 50 warm-up and 300 measured lease cycles per trial, completed 3,000 cycles / 12,000 operations with all lease and cleanup checks passing. The median paired cycle ratio was 0.9351, but individual ratios ranged from 0.4736 to 1.2744. The end-to-end speedup is therefore unproven; no consumer latency improvement is claimed from this noisy experiment.
+
+### Consumer candidate acceptance
+
+The previously pinned Redis production sources at `144fb985` (Lock) and `a22ada5` (Limiter/Queue) were identical to the central baseline. Consumers were exercised with copied candidate source, verifying every installed Redis source file by SHA-256; local path-package metadata still identifies the base commit plus this working diff. No production Composer constraint or consumer implementation was changed to obtain these passes.
+
+| Consumer revision | Local candidate result |
+| --- | --- |
+| Lock `e8e3840aaed3b9805584d867ebe3626bd267adb9` | 22 Pest tests / 166 assertions, 16 portable cases, process isolation, real concurrent lease operations, ACL/configuration and 24 transport regressions; PHPStan MAX |
+| Rate Limiter `7b5e96b1958e46c76ece6f266f418706c15e8016` | 372 passed / 28,455 assertions; PHPStan; 51 explicit environment skips for Redis 8.4 or unavailable topology fixtures |
+| Queue `4797c5d0596f2426eb34ea3416f8187e49ae1372` | 452 passed / 4,931 assertions, no skips; PHPStan MAX, style and example |
+
+The consumers' existing CI-only exact-source pins must move together to the published candidate commit and rerun their full matrices. The skipped Limiter topology/Redis-8.4 cases and central Unix socket topology were not verified locally. Main branches and releases remain unchanged.
+
+Independent review checked immutable ownership, binary serialization, clone/restoration and repeated initialization failures; no blocker found. A separate public real-Redis experiment rejected a proposed Predis normalization fast path: bulk/Streams latency did not improve reliably and large status lists regressed. That prototype was not added to production. Skill sources were rechecked at `Shelamkoff/skills` `91f8c6a1ac0bccd590c4b1b06d5072c1355cecc0` (PHP Pro 1.1.3, PHP Pest Testing 1.4.5); bundled TDD integrity passed for all five locked files at `f72828b1963140a33111a18bb3c4c64ebac305bc`. Design Software Interfaces 1.1.1 guided the ownership and API-family review. These were ordinary independent reviews; the unavailable external code-review workflow is not claimed.

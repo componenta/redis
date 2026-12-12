@@ -1,6 +1,6 @@
 # Redis infrastructure contract — development baseline
 
-Status: development contract; RedisHashSlot, RedisKeyspace and the neutral execution/script bridge contracts are implemented and verified through public seams. All three initial transports (PhpRedis integer EVAL, Predis synchronous RESP2 and bounded native socket scripts) are implemented and verified on the documented matrix. Consumer migration, broader native socket commands and final verification remain proposed. No stable release. PHP 8.4+ (64-bit), PSR-4 namespace Componenta\\Redis. Standalone library; no dependency on Queue, Lock, Rate Limiter, Config or DI. Optional client-specific dependencies must not enter the core runtime manifest.
+Status: development contract; RedisHashSlot, RedisKeyspace and the neutral execution/script bridge contracts are implemented and verified through public seams. All three initial transports (PhpRedis integer EVAL, Predis synchronous RESP2 and bounded native socket scripts) are implemented and verified on the documented matrix. Lock, Rate Limiter and Queue have candidate migrations on their existing unification branches. Broader native socket commands and coordinated release verification remain open. No stable release. PHP 8.4+ (64-bit), PSR-4 namespace Componenta\\Redis. Standalone library; no dependency on Queue, Lock, Rate Limiter, Config or DI. Optional client-specific dependencies must not enter the core runtime manifest.
 
 ## Evidence and scope
 
@@ -37,7 +37,7 @@ Use phpredis 6.1+ within 6.x, a compatible PHP runtime, a dedicated caller-confi
 
 The raw command bypasses client key-prefix and serialization transformations. The consumed-byte delta must match the canonical integer frame size. A false sentinel, noninteger, incomplete reply or exception after dispatch invalidates the executor and yields RedisReadFailedException for ReadOnly or RedisIndeterminateException for MayMutate. This transport does not populate serverErrorCode because an error string alone does not establish reliable complete framing or non-execution. Preserve the previous cause. No replay or automatic recovery.
 
-The new adapter is not yet a replacement dependency in Lock, Rate Limiter, or Queue; their state and code were not changed. The contract still requires concrete transports for other reply types. Compatibility outside the recorded phpredis/Redis/PHP matrix and performance/mutation coverage remain verification gaps.
+The Lock unification branch uses this adapter through the common script bridge. Rate Limiter uses the native socket script transport, and Queue uses the Predis command transport. Their main branches remain unchanged. The integer-only native adapter is not a general RESP2 transport; compatibility outside the recorded phpredis/Redis/PHP matrix remains unverified. Current coverage, mutation and consumer performance evidence is recorded in verification.md.
 
 ### Predis transport (implemented subset)
 
@@ -59,7 +59,7 @@ Connection setup, authentication and ASKING failures before sending the operatio
 
 Connections are reused per process and endpoint. No concurrent or inherited execution; no automatic replay of ambiguous operations. On a connection failure, invalidate cached slots for that node and rotate a failed bootstrap preference for later independent operations. close() releases live connections and resets routing; it does not permanently close the executor. Keep the existing distinction from the owned PredisExecutor lifetime. Connect and command timeout bounds, nonblocking configuration rejection, absolute per-command monotonic deadline, RESP framing and buffered trailing-data checks, endpoint canonicalization and TLS SAN verification are retained from the original extraction. TLS uses native chain/peer-name validation plus typed SAN verification for DNS and IP, TLS 1.2/1.3, optional custom CA and mutual TLS. All configured and redirected endpoints remain trusted deployment configuration. No external network or real customer data are used in tests.
 
-The common internal RedisArguments validator now owns ordered binary-safe string-list validation and EVAL wire/routing consistency. Driver-specific command support, size limits and connection lifetime remain in the relevant adapter. Existing adapters do not allocate detached lists unless the socket path requires it. No public compatibility aliases or duplicate source algorithms are introduced in this package; original consumer repositories remain unchanged until migration.
+The common internal RedisArguments validator now owns ordered binary-safe string-list validation and EVAL wire/routing consistency. Driver-specific command support, size limits and connection lifetime remain in the relevant adapter. Existing adapters do not allocate detached lists unless the socket path requires it. No public compatibility aliases or duplicate source algorithms are introduced in this package. The Lock, Rate Limiter and Queue unification branches consume the common contracts and have removed their superseded transport implementations; see verification.md for checked revisions and limits.
 
 ## Failure and lifetime guarantees
 
