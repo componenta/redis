@@ -20,4 +20,22 @@ final readonly class RedisKeyspace
     {
         return $this->prefix . ':' . ($this->hashTag === null ? '' : '{' . $this->hashTag . '}:') . $suffix;
     }
+
+    /** @return array{prefix: string, hashTag: ?string} */
+    public function __serialize(): array
+    {
+        return ['prefix' => $this->prefix, 'hashTag' => $this->hashTag];
+    }
+
+    /** @param array<array-key, mixed> $data */
+    public function __unserialize(array $data): void
+    {
+        if (count($data) !== 2 || !is_string($data['prefix'] ?? null)
+            || !array_key_exists('hashTag', $data)
+            || ($data['hashTag'] !== null && !is_string($data['hashTag']))) {
+            throw new \InvalidArgumentException('Invalid serialized Redis keyspace.');
+        }
+
+        $this->__construct($data['prefix'], $data['hashTag']);
+    }
 }
