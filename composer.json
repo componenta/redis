@@ -9,7 +9,8 @@
     },
     "require-dev": {
         "pestphp/pest": "^4.0",
-        "phpstan/phpstan": "^2.1"
+        "phpstan/phpstan": "^2.1",
+        "predis/predis": "^3.8"
     },
     "autoload": {
         "psr-4": {
@@ -28,6 +29,7 @@
         "test:redis": "@php vendor/bin/pest --group=redis-integration --fail-on-empty-test-suite --fail-on-skipped"
     },
     "suggest": {
-        "ext-redis": "Optional PhpRedisExecutor requires phpredis >=6.1 <7.0 on a compatible PHP runtime."
+        "ext-redis": "Optional PhpRedisExecutor requires phpredis >=6.1 <7.0 on a compatible PHP runtime.",
+        "predis/predis": "Optional PredisExecutor requires Predis 3.8 or a compatible later 3.x release."
     }
 }
