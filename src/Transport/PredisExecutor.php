@@ -34,8 +34,7 @@ final class PredisExecutor implements RedisExecutorInterface
     public function __construct(#[\SensitiveParameter] array $parameters)
     {
         if (!class_exists(Client::class)
-            || version_compare(Client::VERSION, '3.8.0', '<')
-            || version_compare(Client::VERSION, '4.0.0', '>=')) {
+            || !self::supportsVersion(Client::VERSION)) {
             throw new RedisNotExecutedException('The Predis transport requires Predis 3.8 or a compatible later 3.x release.');
         }
 
@@ -47,6 +46,7 @@ final class PredisExecutor implements RedisExecutorInterface
         $this->pid = $pid;
         $parameters = self::validateParameters($parameters);
 
+        $connection = null;
         try {
             $factory = new Factory();
             $factory->define($parameters['scheme'], PredisResp2Connection::class);
@@ -55,14 +55,18 @@ final class PredisExecutor implements RedisExecutorInterface
                 throw new RuntimeException('Unexpected Predis connection type.');
             }
 
-            $this->connection = $connection;
             $connection->connect();
             if (!$connection->isConnected() || getmypid() !== $this->pid) {
                 throw new RuntimeException('Redis connection could not be established.');
             }
+            $this->connection = $connection;
         } catch (Throwable $error) {
-            if (isset($this->connection)) {
-                $this->invalidate();
+            if ($connection instanceof PredisResp2Connection) {
+                try {
+                    $connection->disconnect();
+                } catch (Throwable) {
+                    // Preserve the original connection failure.
+                }
             }
 
             throw new RedisNotExecutedException('Cannot establish the dedicated Predis connection.', previous: $error);
@@ -77,7 +81,7 @@ final class PredisExecutor implements RedisExecutorInterface
         #[\SensitiveParameter] array $keys = [],
     ): string|int|array|null {
         self::validateRequest($command, $arguments, $keys);
-        if (getmypid() !== $this->pid || $this->busy || $this->failed || !$this->connection->isConnected()) {
+        if (getmypid() !== $this->pid || $this->busy || $this->failed || !$this->connected()) {
             throw new RedisNotExecutedException('Redis connection is inherited, busy or unusable.');
         }
 
@@ -87,7 +91,7 @@ final class PredisExecutor implements RedisExecutorInterface
             try {
                 // Execute directly against the single node, not Client::executeCommand.
                 $reply = $this->connection->executeCommand($request);
-                if (getmypid() !== $this->pid || !$this->connection->isConnected()) {
+                if (getmypid() !== $this->pid || !$this->connected()) {
                     throw new RuntimeException('Redis connection or process changed during execution.');
                 }
             } catch (Throwable $error) {
@@ -110,6 +114,17 @@ final class PredisExecutor implements RedisExecutorInterface
         } finally {
             $this->busy = false;
         }
+    }
+
+    private static function supportsVersion(string $version): bool
+    {
+        return version_compare($version, '3.8.0', '>=') && version_compare($version, '4.0.0', '<');
+    }
+
+    /** @phpstan-impure The underlying connection may change during I/O. */
+    private function connected(): bool
+    {
+        return $this->connection->isConnected();
     }
 
     public function close(): void
@@ -149,7 +164,7 @@ final class PredisExecutor implements RedisExecutorInterface
     {
         if ($reply instanceof ErrorInterface) {
             $type = $reply->getErrorType();
-            $code = is_string($type) && preg_match('/\A[A-Z][A-Z0-9_]{0,31}\z/', $type) === 1 ? $type : null;
+            $code = preg_match('/\A[A-Z][A-Z0-9_]{0,31}\z/', $type) === 1 ? $type : null;
             throw self::failure($effect, $code, new ServerException($reply->getMessage()));
         }
 
@@ -250,6 +265,8 @@ final class PredisExecutor implements RedisExecutorInterface
                 'allow_self_signed' => false,
             ];
         }
+
+        $parameters['scheme'] = $scheme;
 
         return $parameters;
     }

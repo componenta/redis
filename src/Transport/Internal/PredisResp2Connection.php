@@ -66,11 +66,6 @@ final class PredisResp2Connection extends CompositeStreamConnection
             throw new RuntimeException('Redis connection is not open.');
         }
 
-        $stream = $this->getResource();
-        if (!$stream instanceof StreamInterface) {
-            throw new RuntimeException('Unexpected Predis stream resource.');
-        }
-
-        return $stream;
+        return $this->getResource();
     }
 }
