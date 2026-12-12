@@ -26,6 +26,7 @@ test('invalid transport configuration is rejected before connecting', function (
     [['connectTimeout'=>0.0]],
     [['commandTimeout'=>INF]],
     [['maxRedirects'=>17]],
+]);
 
 test('equivalent IPv6 endpoint spellings have a canonical socket identity', function (string $endpoint, string $expected): void {
     $executor = new RedisSocketExecutor($endpoint);
@@ -76,12 +77,15 @@ test('oversized transport lists are rejected before allocating another list', fu
     $reject($large, []);
     $reject(['key'], $large);
     expect($reject($large, []))->toBeLessThan(256 * 1024);
+    expect($reject(['key'], $large))->toBeLessThan(256 * 1024);
+});
 
 test('native socket debug information exposes configuration but not credentials', function (): void {
-    $executor = new RedisSocketExecutor('localhost:6379', cluster: true, tls: true, username: 'test-user',
+    $tls = extension_loaded('openssl');
+    $executor = new RedisSocketExecutor('localhost:6379', cluster: true, tls: $tls, username: 'test-user',
         password: 'fixture-only-password', connectTimeout: 2.0, commandTimeout: 3.0, maxRedirects: 4);
     expect($executor->__debugInfo())->toBe([
-        'seed' => 'localhost:6379', 'cluster' => true, 'tls' => true,
+        'seed' => 'localhost:6379', 'cluster' => true, 'tls' => $tls,
         'connectTimeout' => 2.0, 'commandTimeout' => 3.0, 'maxRedirects' => 4,
         'credentialsConfigured' => true, 'customCaConfigured' => false, 'clientCertificateConfigured' => false,
     ]);
