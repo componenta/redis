@@ -120,7 +120,7 @@ test('unambiguous DNS labels containing digits and a trailing root dot still mat
 test('typed SAN checks agree on exported real OpenSSL certificates independently of the TLS handshake', function (): void {
     $directory = getenv('REDIS_TLS_FIXTURES');
     if ($directory === false || $directory === '') {
-        test()->markTestSkipped('Requires generated certificate fixtures.');
+        throw new RuntimeException('Requires generated certificate fixtures.');
     }
     foreach ([
         ['server', 'localhost', true],
@@ -159,7 +159,7 @@ test('typed SAN checks agree on exported real OpenSSL certificates independently
         }
         expect(TlsCertificateIdentity::matches($certificate, $identity))->toBe($expected);
     }
-});
+})->group('redis-integration', 'socket-topology');
 
 
 test('DNS SAN accepts the maximum legal name with or without the root dot', function (): void {
