@@ -1,6 +1,6 @@
 # Redis infrastructure contract — development baseline
 
-Status: proposed implementation contract, not a released API. PHP 8.4+ (64-bit), PSR-4 namespace Componenta\\Redis. Standalone library; no dependency on Queue, Lock, Rate Limiter, Config or DI. Optional client-specific dependencies must not enter the core runtime manifest.
+Status: development contract; RedisHashSlot::of is implemented and verified, the remaining execution and migration contracts are proposed. No stable release. PHP 8.4+ (64-bit), PSR-4 namespace Componenta\\Redis. Standalone library; no dependency on Queue, Lock, Rate Limiter, Config or DI. Optional client-specific dependencies must not enter the core runtime manifest.
 
 ## Evidence and scope
 
@@ -55,6 +55,6 @@ The user approved implementing the previously proposed API; these are the named 
 4. Migrate Rate Limiter, Lock and Queue on dedicated branches; do not modify their active work or legacy keys/state without migration evidence. CQRS Transport removal follows the separate Queue replacement project. Delete superseded implementations after consumer verification, rather than preserve duplicate compatibility contracts.
 5. Static analysis, coverage, mutation and real-server transport tests are separate evidence gates. Review and benchmark before release. No claim of release readiness from manifest validation or a fake backend.
 
-## Initial verification status
+## Historical bootstrap status
 
-At bootstrap the target repository contained only an initial license commit. Local PHP 8.4.24 CLI is available, but Composer, Pest, Redis server and the PHP Redis extension are absent; network DNS to getcomposer.org failed. No intended RED/GREEN or transport integration test has been executed. The bootstrap workflow establishes the dependency runner only; a passing bootstrap run is not a behavioral test pass. Do not implement new behavior until the required TDD runner and intended RED are available.
+At bootstrap the target repository contained only an initial license commit. Local PHP 8.4.24 CLI is available, but Composer, Pest, Redis server and the PHP Redis extension are absent; network DNS to getcomposer.org failed. At bootstrap no intended RED/GREEN or transport integration test had been executed. Subsequent contract verification is recorded in [verification.md](verification.md). The initial bootstrap failed only because the tests directory was absent; the subsequent runner setup succeeded on both PHP versions.

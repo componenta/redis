@@ -28,3 +28,5 @@ jobs:
           vendor/bin/pest --version
       - name: Public contract tests
         run: composer test
+      - name: Static analysis
+        run: composer analyse
