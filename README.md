@@ -2,7 +2,7 @@
 
 Shared Redis infrastructure for Componenta libraries. PHP 8.4+ (64-bit), with no runtime Composer dependencies or Redis PHP extension required.
 
-**Development package:** cluster slot and keyspace helpers, driver-neutral execution contracts and the EVAL bridge are available. Concrete Redis client transports are not implemented yet.
+**Development package:** cluster slot and keyspace helpers, driver-neutral execution contracts and the EVAL bridge are available. The optional native PhpRedis transport supports integer-valued EVAL scripts. Other client transports are not implemented yet.
 
 ## Cluster slot calculation
 
@@ -63,5 +63,38 @@ Expected execution failures extend Exception\RedisExecutionException:
 - RedisIndeterminateException: a mutation may have applied fully or partially; do not automatically replay.
 
 The exception retains its previous cause and an optional serverErrorCode. A server error code alone does not establish that a mutation did not execute.
+
+## PhpRedis transport
+
+For trusted scripts whose successful reply is an integer, use Componenta\Redis\Transport\PhpRedisExecutor with phpredis 6.1+ within 6.x. The native extension is optional; the core does not require it.
+
+```php
+use Componenta\Redis\RedisOperationEffect;
+use Componenta\Redis\RedisScript;
+use Componenta\Redis\RedisScriptExecutor;
+use Componenta\Redis\Transport\PhpRedisExecutor;
+
+$client = new Redis();
+if (!$client->connect('127.0.0.1', 6379, 1.0, null, 0, 1.0)
+    || !$client->setOption(Redis::OPT_MAX_RETRIES, 0)) {
+    throw new RuntimeException('Cannot configure Redis.');
+}
+
+try {
+    $scripts = new RedisScriptExecutor(new PhpRedisExecutor($client));
+    $result = $scripts->executeScript(
+        new RedisScript('return 123'),
+        [],
+        [],
+        RedisOperationEffect::ReadOnly,
+    ); // 123
+} finally {
+    $client->close();
+}
+```
+
+The transport implements RedisExecutorInterface for EVAL only and returns complete canonical integer replies. Direct calls require a canonical decimal key count and routing keys matching the wire key list. Other command names and malformed requests are rejected before dispatch. Noninteger or incomplete replies are failures; do not use this transport for scripts that normally return strings, arrays or null.
+
+Supply a dedicated connected, nonpersistent, atomic-mode client to the authoritative primary, with zero retries and finite connect/read timeouts of 0.001–2147482 seconds. Set credentials and TLS as appropriate before constructing the executor. Do not share, pool, reconfigure or use the borrowed client for other work while the executor is live; do not use inherited connections after fork. No redirects, retries, automatic close or clone/serialization are provided. After an uncertain dispatch or failed reply, discard the executor and the borrowed client.
 
 See the [development contract](docs/contract.md) and [verification record](docs/verification.md).

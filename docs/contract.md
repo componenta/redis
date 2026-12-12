@@ -1,6 +1,6 @@
 # Redis infrastructure contract — development baseline
 
-Status: development contract; RedisHashSlot, RedisKeyspace and the neutral execution/script bridge contracts are implemented and verified through public seams. Concrete client transports and migration are proposed. No stable release. PHP 8.4+ (64-bit), PSR-4 namespace Componenta\\Redis. Standalone library; no dependency on Queue, Lock, Rate Limiter, Config or DI. Optional client-specific dependencies must not enter the core runtime manifest.
+Status: development contract; RedisHashSlot, RedisKeyspace and the neutral execution/script bridge contracts are implemented and verified through public seams. The PhpRedis integer-script transport is implemented and verified on the documented matrix; broader client transports and migration remain proposed. No stable release. PHP 8.4+ (64-bit), PSR-4 namespace Componenta\\Redis. Standalone library; no dependency on Queue, Lock, Rate Limiter, Config or DI. Optional client-specific dependencies must not enter the core runtime manifest.
 
 ## Evidence and scope
 
@@ -26,6 +26,18 @@ Unify the infrastructure, not queue delivery or distributed-lock semantics. Do n
 The common success shape is the RESP2 subset required by the existing consumers: string (simple or bulk string), int, null, or ordered lists recursively containing those successful values. No RESP3-specific types are promised. A driver's false sentinel is not a successful RESP2 reply. Nested errors are not successful replies; a transport unable to establish a complete supported reply must fail conservatively. Domain-level validation of an otherwise complete reply remains the consumer's responsibility.
 
 Expected failures extend Componenta\Redis\Exception\RedisExecutionException. RedisNotExecutedException requires positive evidence that the operation did not execute; RedisReadFailedException represents an unconfirmed read-only operation; RedisIndeterminateException represents possible full or partial mutation. Invalid local arguments are InvalidArgumentException before dispatch, not infrastructure errors. All three execution failures preserve the previous cause and an optional serverErrorCode; transports may populate the code only from a reliable server reply. The code is not itself proof of non-execution. The EVAL bridge propagates transport failures unchanged without a second dispatch. Driver-specific failure mapping and complete-reply detection must be verified in the later transport slices.
+
+### PhpRedis transport (implemented subset)
+
+Componenta\Redis\Transport\PhpRedisExecutor implements RedisExecutorInterface with covariant int return type. It supports EVAL (ASCII case-insensitive name) for trusted scripts designed to return a canonical RESP2 integer. This deliberately preserves the existing Lock transport's verified framing guarantee rather than claiming support for arbitrary raw commands or replies. RedisScriptExecutor is the common EVAL construction bridge. Standalone authoritative-primary use only; no cluster routing, redirects, EVALSHA or automatic retry.
+
+The raw argument list must contain source, canonical decimal key count, exactly the declared routing keys in order, and any string ARGV. Both lists must be contiguous and binary-safe. Unsupported names, non-string elements and mismatched routing metadata are local InvalidArgumentException before dispatch. The caller owns script semantics, including accurate ReadOnly/MayMutate classification; an unexpected reply is not necessarily proof of no mutation.
+
+Use phpredis 6.1+ within 6.x, a compatible PHP runtime, a dedicated caller-configured nonpersistent connection, atomic mode, zero retries and finite connect/read timeouts within 0.001–2147482 seconds. Constructor and each dispatch validate connected state, mode, timeout bounds and retry configuration, checking disconnected state before timeout getters. Configuration/lifetime failures before dispatch yield RedisNotExecutedException. PID, reentrancy, poisoned-executor, clone and serialization guards retain the original native transport behavior. The caller must not share or reconfigure the borrowed client, including use from concurrent fibers or signals, and must close/discard it after failure; the library does not own it.
+
+The raw command bypasses client key-prefix and serialization transformations. The consumed-byte delta must match the canonical integer frame size. A false sentinel, noninteger, incomplete reply or exception after dispatch invalidates the executor and yields RedisReadFailedException for ReadOnly or RedisIndeterminateException for MayMutate. This transport does not populate serverErrorCode because an error string alone does not establish reliable complete framing or non-execution. Preserve the previous cause. No replay or automatic recovery.
+
+The new adapter is not yet a replacement dependency in Lock, Rate Limiter, or Queue; their state and code were not changed. The contract still requires concrete transports for other reply types. Compatibility outside the recorded phpredis/Redis/PHP matrix and performance/mutation coverage remain verification gaps.
 
 ## Failure and lifetime guarantees
 
