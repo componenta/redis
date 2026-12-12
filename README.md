@@ -2,7 +2,7 @@
 
 Shared Redis infrastructure for Componenta libraries. PHP 8.4+ (64-bit), with no runtime Composer dependencies or Redis PHP extension required.
 
-**Development package:** cluster slot and keyspace helpers, driver-neutral execution contracts and the EVAL bridge are available. The optional native PhpRedis transport supports integer-valued EVAL scripts. Other client transports are not implemented yet.
+**Development package:** cluster slot and keyspace helpers, driver-neutral execution contracts and the EVAL bridge are available. The optional native PhpRedis transport supports integer-valued EVAL scripts. The optional Predis transport supports standalone synchronous RESP2 commands, including Redis Streams. The native socket transport is not implemented yet.
 
 ## Cluster slot calculation
 
@@ -96,5 +96,32 @@ try {
 The transport implements RedisExecutorInterface for EVAL only and returns complete canonical integer replies. Direct calls require a canonical decimal key count and routing keys matching the wire key list. Other command names and malformed requests are rejected before dispatch. Noninteger or incomplete replies are failures; do not use this transport for scripts that normally return strings, arrays or null.
 
 Supply a dedicated connected, nonpersistent, atomic-mode client to the authoritative primary, with zero retries and finite connect/read timeouts of 0.001–2147482 seconds. Set credentials and TLS as appropriate before constructing the executor. Do not share, pool, reconfigure or use the borrowed client for other work while the executor is live; do not use inherited connections after fork. No redirects, retries, automatic close or clone/serialization are provided. After an uncertain dispatch or failed reply, discard the executor and the borrowed client.
+
+## Predis transport
+
+Install the optional dependency alongside this package: Predis 3.8 or a compatible later 3.x release. The adapter owns a dedicated connection; it does not borrow a high-level Predis client or require ext-redis.
+
+```php
+use Componenta\Redis\RedisOperationEffect;
+use Componenta\Redis\Transport\PredisExecutor;
+
+$executor = new PredisExecutor([
+    'host' => '127.0.0.1',
+    'port' => 6379,
+    'timeout' => 1.0,
+    'read_write_timeout' => 1.0,
+]);
+
+try {
+    $reply = $executor->execute('PING', [], RedisOperationEffect::ReadOnly);
+    // 'PONG'
+} finally {
+    $executor->close();
+}
+```
+
+Use RedisScriptExecutor with the same adapter for Lua. Successful RESP2 results preserve string bytes, integers, null and ordered nested lists. A complete Redis server error preserves a validated error code and its previous cause, without treating a potential mutation as rolled back. A complete error reply can leave the connection synchronized; do not infer that the failed mutation is safe to retry. Network or incomplete-response failures invalidate the executor and it cannot reopen the connection.
+
+Use trusted single-node Predis parameters with RESP2, no persistence, asynchronous connection or retry configuration. The default connect and read/write timeouts are one second. Both must be finite and between 0.001 and 2147482 seconds. TCP is verified against real Redis 6.2, 7.4 and 8.4. The accepted Unix socket and TLS schemes have not been integration-tested in this slice; TLS certificate and peer-name verification cannot be disabled. No cluster routing, automatic retry, pipeline, transaction or subscription support. Commands that change connection modes or session state are rejected; use dedicated application operations. For EVAL/EVALSHA and read-only variants the supplied routing keys must agree with the wire keys.
 
 See the [development contract](docs/contract.md) and [verification record](docs/verification.md).
