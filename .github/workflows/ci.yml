@@ -22,7 +22,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: redis
+          extensions: redis, pcntl
           tools: composer:v2
           coverage: none
       - name: Validate manifest and resolve dependencies
@@ -55,3 +55,22 @@ jobs:
       - name: Stop isolated Redis
         if: always()
         run: docker rm -f componenta-redis-ci || true
+  portable:
+    name: Core without Redis extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: ':redis'
+          tools: composer:v2
+          coverage: none
+      - name: Verify the optional native dependency
+        run: |
+          php -r 'if (extension_loaded("redis")) { throw new RuntimeException("Unexpected Redis extension."); }'
+          composer validate --strict
+          composer install --prefer-dist --no-interaction
+          composer check-platform-reqs
+          composer test

@@ -303,3 +303,37 @@ test('network loss never confirms or replays an uncertain Redis mutation', funct
         ]);
 })->with(['drop', 'partial-close', 'partial-timeout', 'request-close', 'request-timeout', 'reply-timeout'])
     ->group('redis-integration');
+
+test('an inherited executor cannot be used by a forked process', function (): void {
+    if (!function_exists('pcntl_fork')) {
+        throw new RuntimeException('The process-isolation integration test requires pcntl.');
+    }
+
+    $client = componentaPhpRedisClient();
+    try {
+        $executor = new PhpRedisExecutor($client);
+        $child = pcntl_fork();
+        if ($child === -1) {
+            throw new RuntimeException('Cannot start process-isolation fixture.');
+        }
+        if ($child === 0) {
+            try {
+                $executor->execute('EVAL', ['return 1', '0'], RedisOperationEffect::ReadOnly);
+                exit(2);
+            } catch (RedisNotExecutedException) {
+                exit(0);
+            } catch (Throwable) {
+                exit(3);
+            }
+        }
+
+        expect(pcntl_waitpid($child, $status))->toBe($child)
+            ->and(pcntl_wifexited($status))->toBeTrue()
+            ->and(pcntl_wexitstatus($status))->toBe(0)
+            ->and($executor->execute('EVAL', ['return 1', '0'], RedisOperationEffect::ReadOnly))->toBe(1);
+    } finally {
+        if ($client->isConnected()) {
+            $client->close();
+        }
+    }
+})->group('redis-integration');
