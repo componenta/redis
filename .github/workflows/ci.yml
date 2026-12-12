@@ -232,8 +232,8 @@ jobs:
           done
           docker exec componenta-redis-unix redis-cli -s /sock/redis.sock ping | grep -qx PONG
           echo "COMPONENTA_REDIS_UNIX_SOCKET=$directory/redis.sock" >> "$GITHUB_ENV"
-      - name: Measure complete PHP coverage (initial regression floor 94%)
-        run: composer test:coverage -- --min=94
+      - name: Measure complete PHP coverage (minimum 95%)
+        run: composer test:coverage -- --min=95
       - name: Measure complete PHP mutation score (minimum 90%)
         run: composer test:mutation -- --min=90
       - name: Stop disposable topology
