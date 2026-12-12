@@ -31,6 +31,7 @@
     },
     "suggest": {
         "ext-redis": "Optional PhpRedisExecutor requires phpredis >=6.1 <7.0 on a compatible PHP runtime.",
-        "predis/predis": "Optional PredisExecutor requires Predis 3.8 or a compatible later 3.x release."
+        "predis/predis": "Optional PredisExecutor requires Predis 3.8 or a compatible later 3.x release.",
+        "ext-openssl": "Required only for TLS in RedisSocketExecutor."
     }
 }

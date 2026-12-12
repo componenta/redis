@@ -9,5 +9,7 @@ final readonly class RedisScript
 {
     public function __construct(
         public string $source,
+        /** True only when the script cannot emit transport-reserved top-level error codes. */
+        public bool $reservesTransportErrors = false,
     ) {}
 }
