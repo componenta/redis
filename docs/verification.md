@@ -31,3 +31,17 @@ Pest 4.7.8. No changed assertions between RED and GREEN. The keyspace fixtures u
 The reviewed skills repository HEAD remained 91f8c6a1ac0bccd590c4b1b06d5072c1355cecc0, so the prior reviewed TDD snapshot was reused. No new standalone integrity-script run or independent sub-agent review. Ordinary review checked exact concatenation, explicit tag identity, serialization type/shape validation, and common-slot collision handling. No timing improvement measured. No real Redis, coverage or mutation run in this slice. No consumer migration.
 
 Next: define and exercise the neutral raw command/script execution boundary and failure classification, then real client adapters.
+
+## Neutral command and script contracts — 2026-12-12
+
+| Public behavior | Observed RED | Observed GREEN |
+| --- | --- | --- |
+| Exact EVAL delegation, binary arguments, routing and reply preservation | [0893779 / CI](https://github.com/componenta/redis/actions/runs/48913777463): 1 failed, 35 passed on PHP 8.5, interface absent | [e9681ec / CI](https://github.com/componenta/redis/actions/runs/48913869661): both PHP jobs and analysis passed |
+| Invalid ordered string lists rejected before dispatch | [fd92a6f / CI](https://github.com/componenta/redis/actions/runs/48913977553): 9 failed, 36 passed on PHP 8.4, expected exception absent | [94ed190 / CI](https://github.com/componenta/redis/actions/runs/48914053731): both PHP jobs and analysis passed |
+| Typed failures propagated without replay | [6762c53 / CI](https://github.com/componenta/redis/actions/runs/48914125812): 4 failed, 45 passed on PHP 8.5, exception classes absent | [4d76c04 / CI](https://github.com/componenta/redis/actions/runs/48914211837): 49 passed, 72 assertions on each PHP 8.4.28 and 8.5.13, PHPStan maximum level passed |
+
+Pest 4.7.8. No changed assertions between RED and GREEN. Tests observe the script executor through its public API and a test double representing the external command transport. The double does not run Lua or validate a driver. The verified guarantees are exact request construction, pre-dispatch validation and failure preservation/no replay by the bridge. They do not prove actual Redis execution or classification by a concrete transport.
+
+Ordinary review checked the two explicit public execution interfaces, ordered string validation, null vs scalar/list result forwarding, effect propagation and conservative exception semantics. The reviewed skills repository HEAD was unchanged (91f8c6a1ac0bccd590c4b1b06d5072c1355cecc0). No new standalone integrity-script run or independent sub-agent review. No real Redis, coverage or mutation check performed in this slice. No consumer migration.
+
+Next: implement and exercise a concrete transport. Preserve the Lock adapter's integer reply framing checks and no-retry guarantees, and the Rate Limiter adapter's existing routing and bounded transport guarantees. Validate supported RESP2 replies and real driver failures before migration.

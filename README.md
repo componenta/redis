@@ -2,7 +2,7 @@
 
 Shared Redis infrastructure for Componenta libraries. PHP 8.4+ (64-bit), with no runtime Composer dependencies or Redis PHP extension required.
 
-**Development package:** cluster slot calculation and byte-preserving keyspace composition are available; execution contracts and client adapters are not implemented yet.
+**Development package:** cluster slot and keyspace helpers, driver-neutral execution contracts and the EVAL bridge are available. Concrete Redis client transports are not implemented yet.
 
 ## Cluster slot calculation
 
@@ -32,5 +32,36 @@ $delayed = $keyspace->key('v1:delayed'); // componenta:queue:{emails}:v1:delayed
 The readonly properties `prefix` and `hashTag` retain the exact constructor bytes. With no explicit tag (null), `key(string $suffix): string` returns prefix + ':' + suffix; otherwise it returns prefix + ':{' + tag + '}:' + suffix.
 
 An explicit tag must be nonempty; an opening brace in the prefix or a closing brace in the tag would change the selected hash material and is rejected with InvalidArgumentException. No trimming, encoding, length policy or normalization is applied. An untagged prefix/suffix may contain braces and Redis may derive a tag from those bytes. The domain adapter remains responsible for its own namespace restrictions and persisted formats. Serialization preserves and revalidates the configuration; do not deserialize untrusted data.
+
+## Command and script execution
+
+Implement RedisExecutorInterface in a concrete synchronous Redis transport. It accepts a command name, an ordered list of exact string arguments, the explicit operation effect and optional ordered routing keys. RedisScriptExecutor adapts such a transport to RedisScriptExecutorInterface:
+
+```php
+use Componenta\Redis\RedisOperationEffect;
+use Componenta\Redis\RedisScript;
+use Componenta\Redis\RedisScriptExecutor;
+
+// $transport implements RedisExecutorInterface.
+$scripts = new RedisScriptExecutor($transport);
+$result = $scripts->executeScript(
+    new RedisScript('return redis.call("GET", KEYS[1])'),
+    ['orders:{42}:state'],
+    [],
+    RedisOperationEffect::ReadOnly,
+);
+```
+
+The bridge sends EVAL once and preserves the exact KEYS, ARGV, routing keys and operation effect. Invalid lists are rejected before dispatch. RedisScript retains its source bytes; the bridge does not cache or replay scripts.
+
+Successful RESP2 replies are strings, integers, null or ordered nested lists of successful replies. The transport must not convert a missing value to false, an integer to a string, or a driver failure to a success. A declared read-only operation must have no mutation effect, including delivery ownership or metadata changes. Use MayMutate when uncertain.
+
+Expected execution failures extend Exception\RedisExecutionException:
+
+- RedisNotExecutedException: positive evidence the operation did not execute.
+- RedisReadFailedException: no confirmed successful reply to a read-only operation.
+- RedisIndeterminateException: a mutation may have applied fully or partially; do not automatically replay.
+
+The exception retains its previous cause and an optional serverErrorCode. A server error code alone does not establish that a mutation did not execute.
 
 See the [development contract](docs/contract.md) and [verification record](docs/verification.md).
