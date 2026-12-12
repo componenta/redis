@@ -253,10 +253,11 @@ test('Predis rejects an inherited executor after fork', function (): void {
     }
 })->group('redis-integration', 'predis-integration');
 
-test('Predis never reports or replays an uncertain mutation after transport loss', function (
+test('Predis classifies transport loss by effect and never replays the operation', function (
     string $fault,
     string $replyShape,
     string $source,
+    bool $readOnly = false,
 ): void {
     $parameters = componentaPredisParameters();
     $key = 'componenta:redis:test:' . bin2hex(random_bytes(16));
@@ -283,14 +284,15 @@ test('Predis never reports or replays an uncertain mutation after transport loss
         $observer = new PredisExecutor($parameters);
         $executor = new PredisExecutor(['port' => (int) trim($ready)] + $parameters);
         $scripts = new RedisScriptExecutor($executor);
-        $mutation = new RedisScript($source);
+        $script = new RedisScript($source);
+        $effect = $readOnly ? RedisOperationEffect::ReadOnly : RedisOperationEffect::MayMutate;
 
-        expect(fn () => $scripts->executeScript($mutation, [$key], [], RedisOperationEffect::MayMutate))
-            ->toThrow(RedisIndeterminateException::class)
-            ->and(fn () => $scripts->executeScript($mutation, [$key], [], RedisOperationEffect::MayMutate))
+        expect(fn () => $scripts->executeScript($script, [$key], [], $effect))
+            ->toThrow($readOnly ? RedisReadFailedException::class : RedisIndeterminateException::class)
+            ->and(fn () => $scripts->executeScript($script, [$key], [], $effect))
             ->toThrow(RedisNotExecutedException::class)
             ->and($observer->execute('GET', [$key], RedisOperationEffect::ReadOnly, [$key]))
-            ->toBe(str_starts_with($fault, 'request-') ? null : '1');
+            ->toBe($readOnly || str_starts_with($fault, 'request-') ? null : '1');
     } finally {
         try {
             $executor?->close();
@@ -325,6 +327,8 @@ test('Predis never reports or replays an uncertain mutation after transport loss
     'reply timeout' => ['reply-timeout', 'integer', 'return redis.call("INCR", KEYS[1])'],
     'partial bulk reply' => ['partial-close', 'bulk', 'return tostring(redis.call("INCR", KEYS[1]))'],
     'partial nested array reply' => ['partial-close', 'array', 'return {redis.call("INCR", KEYS[1]), {"done"}}'],
+    'lost inspection reply' => ['drop', 'integer', 'return 1', true],
+    'incomplete inspection reply' => ['partial-close', 'bulk', 'return "1"', true],
 ])->group('redis-integration', 'predis-integration');
 
 

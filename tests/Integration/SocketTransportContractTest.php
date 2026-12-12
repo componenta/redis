@@ -234,14 +234,21 @@ test('confirmed server rejection is not an indeterminate mutation or retry', fun
             fclose($retry);
             throw new RuntimeException('Unexpected reconnect.');
         }
-    }, static function (RedisSocketExecutor $executor): void {
-        expect(fn () => executeSocketScript($executor, 'return {"ok"}',['key'],[],true))->toThrow(RedisNotExecutedException::class);
+    }, static function (RedisSocketExecutor $executor) use ($reply): void {
+        try {
+            executeSocketScript($executor, 'return {"ok"}', ['key'], [], true);
+            throw new RuntimeException('Expected an authoritative server refusal.');
+        } catch (RedisNotExecutedException $error) {
+            expect($error->serverErrorCode)->toBe(explode(' ', $reply, 2)[0]);
+        }
     });
 })->with([
     'READONLY Can not run script with write flag on readonly replica',
     'TRYAGAIN Multiple keys request during rehashing of slot',
     'CLUSTERDOWN The cluster is down',
     'NOPERM this user has no permissions to run the evalsha command',
+    'OOM command not allowed when used memory exceeds maxmemory',
+    'CROSSSLOT Keys in request do not hash to the same slot',
 ]);
 
 test('inherited executor rejects operations after fork', function (): void {
