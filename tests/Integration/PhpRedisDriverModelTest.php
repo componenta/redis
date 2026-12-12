@@ -130,3 +130,13 @@ test('native counter regression after application dispatch does not confirm muta
         ->and($operation)->toThrow(RedisNotExecutedException::class)
         ->and($driver->requests)->toBe(1);
 })->group('redis-integration', 'phpredis-model');
+
+
+test('native driver disconnect during validation does not dispatch the operation', function (): void {
+    $driver = componentaNativeDriverModel();
+    $executor = new PhpRedisExecutor($driver);
+    $driver->onTimeout = static function () use ($driver): void { $driver->connected = false; };
+    expect(fn () => $executor->execute('EVAL', ['return 1', '0'], RedisOperationEffect::MayMutate))
+        ->toThrow(RedisNotExecutedException::class)
+        ->and($driver->requests)->toBe(0);
+})->group('redis-integration', 'phpredis-model');

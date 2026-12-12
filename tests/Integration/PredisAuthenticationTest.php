@@ -6,6 +6,8 @@ use Componenta\Redis\Exception\RedisNotExecutedException;
 use Componenta\Redis\RedisOperationEffect;
 use Componenta\Redis\Transport\PredisExecutor;
 
+require_once __DIR__ . '/Support/PredisFixture.php';
+
 test('Predis initializes the configured authentication and logical database before application commands', function (): void {
     $parameters = componentaPredisParameters();
     $admin = new PredisExecutor($parameters);

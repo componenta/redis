@@ -10,21 +10,7 @@ use Componenta\Redis\RedisScript;
 use Componenta\Redis\RedisScriptExecutor;
 use Componenta\Redis\Transport\PredisExecutor;
 
-function componentaPredisParameters(): array
-{
-    $port = getenv('COMPONENTA_REDIS_TEST_PORT');
-    if (!is_string($port) || !ctype_digit($port) || (int) $port < 1 || (int) $port > 65535) {
-        throw new RuntimeException('Configure an explicit disposable loopback Redis test port.');
-    }
-
-    return [
-        'scheme' => 'tcp',
-        'host' => '127.0.0.1',
-        'port' => (int) $port,
-        'timeout' => 1.0,
-        'read_write_timeout' => 1.0,
-    ];
-}
+require_once __DIR__ . '/Support/PredisFixture.php';
 
 test('Predis executes one real command and returns the complete status as a string', function (): void {
     $executor = new PredisExecutor(componentaPredisParameters());
@@ -333,3 +319,19 @@ test('Predis never reports or replays an uncertain mutation after transport loss
     'partial bulk reply' => ['partial-close', 'bulk', 'return tostring(redis.call("INCR", KEYS[1]))'],
     'partial nested array reply' => ['partial-close', 'array', 'return {redis.call("INCR", KEYS[1]), {"done"}}'],
 ])->group('redis-integration', 'predis-integration');
+
+
+test('Predis rejects native restoration without creating another connection', function (): void {
+    $payload = sprintf('O:%d:"%s":0:{}', strlen(PredisExecutor::class), PredisExecutor::class);
+    expect(fn () => unserialize($payload, ['allowed_classes' => [PredisExecutor::class]]))
+        ->toThrow(LogicException::class);
+})->group('redis-integration', 'predis-integration');
+
+test('Predis TCP scheme alias preserves ordinary reply semantics', function (): void {
+    $executor = new PredisExecutor(['scheme' => 'redis'] + componentaPredisParameters());
+    try {
+        expect($executor->execute('PING', [], RedisOperationEffect::ReadOnly))->toBe('PONG');
+    } finally {
+        $executor->close();
+    }
+})->group('redis-integration', 'predis-integration');

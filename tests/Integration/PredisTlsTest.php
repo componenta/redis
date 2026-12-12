@@ -32,5 +32,18 @@ test('Predis establishes a real mutually authenticated TLS connection', function
 
     $wrongCa = $parameters;
     $wrongCa['ssl']['cafile'] = $directory . '/other-ca.crt';
-    expect(fn () => new PredisExecutor($wrongCa))->toThrow(RedisNotExecutedException::class);
+    $unexpectedWarnings = [];
+    set_error_handler(static function (int $severity, string $message) use (&$unexpectedWarnings): bool {
+        if ($severity !== E_WARNING || !str_starts_with($message, 'stream_socket_enable_crypto():')) {
+            $unexpectedWarnings[] = $message;
+        }
+        // A rejected CA is expected; unrelated warnings are asserted below.
+        return true;
+    }, E_WARNING);
+    try {
+        expect(fn () => new PredisExecutor($wrongCa))->toThrow(RedisNotExecutedException::class);
+    } finally {
+        restore_error_handler();
+    }
+    expect($unexpectedWarnings)->toBe([]);
 })->with(['tls', 'rediss'])->group('redis-integration', 'socket-topology');
