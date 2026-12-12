@@ -23,7 +23,11 @@
         }
     },
     "scripts": {
-        "test": "@php vendor/bin/pest --fail-on-empty-test-suite",
-        "analyse": "@php vendor/bin/phpstan analyse src --level=max --no-progress"
+        "test": "@php vendor/bin/pest --exclude-group=redis-integration --fail-on-empty-test-suite",
+        "analyse": "@php vendor/bin/phpstan analyse src --level=max --no-progress",
+        "test:redis": "@php vendor/bin/pest --group=redis-integration --fail-on-empty-test-suite --fail-on-skipped"
+    },
+    "suggest": {
+        "ext-redis": "Optional PhpRedisExecutor requires phpredis >=6.1 <7.0 on a compatible PHP runtime."
     }
 }

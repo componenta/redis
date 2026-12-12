@@ -3,19 +3,26 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  bootstrap:
-    name: PHP ${{ matrix.php }} runner
+  contracts:
+    name: PHP ${{ matrix.php }} / Redis ${{ matrix.redis }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.4', '8.5']
+        include:
+          - php: '8.4'
+            redis: '7.4'
+          - php: '8.5'
+            redis: '8.4'
+    env:
+      COMPONENTA_REDIS_TEST_PORT: '16379'
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          extensions: redis
           tools: composer:v2
           coverage: none
       - name: Validate manifest and resolve dependencies
@@ -24,9 +31,27 @@ jobs:
           composer install --prefer-dist --no-interaction
           composer check-platform-reqs
           php -v
+          php --ri redis
           composer show pestphp/pest
           vendor/bin/pest --version
       - name: Public contract tests
         run: composer test
+      - name: Start isolated Redis
+        run: |
+          set -euo pipefail
+          docker run --detach --name componenta-redis-ci \
+            --publish 127.0.0.1:16379:6379 redis:${{ matrix.redis }} redis-server \
+            --save '' --appendonly no --maxmemory-policy noeviction
+          for attempt in $(seq 1 30); do
+            if docker exec componenta-redis-ci redis-cli ping | grep -qx PONG; then break; fi
+            sleep 1
+          done
+          docker exec componenta-redis-ci redis-cli ping | grep -qx PONG
+          docker exec componenta-redis-ci redis-server --version
+      - name: Real Redis contracts
+        run: composer test:redis
       - name: Static analysis
         run: composer analyse
+      - name: Stop isolated Redis
+        if: always()
+        run: docker rm -f componenta-redis-ci || true
