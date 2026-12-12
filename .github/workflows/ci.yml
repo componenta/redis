@@ -93,6 +93,10 @@ jobs:
         run: |
           php -r 'if (extension_loaded("redis")) { throw new RuntimeException("Unexpected Redis extension."); }'
           composer test:predis
+      - name: Native socket contracts without Redis extension
+        env:
+          COMPONENTA_REDIS_TEST_PORT: '16379'
+        run: composer test:socket
       - name: Verify the production dependency boundary
         run: |
           composer install --no-dev --prefer-dist --no-interaction
