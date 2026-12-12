@@ -300,3 +300,122 @@ With corrected PATH and no explicit process-count option, an unchanged
 baseline passed 77 tests / 296 assertions and a known equivalent single
 mutation correctly survived. The complete result in the table comes from
 the independent published CI matrix, whose commands do not use that option.
+
+## Definite refusal integration fixes — 2026-12-12
+
+The shared executor contract guarantees that `InvalidArgumentException` is
+raised before dispatch. Lock and Queue previously classified this definite
+refusal as an indeterminate mutation at some direct executor boundaries.
+The fixes preserve the original cause and report an ordinary `LockException`
+or Queue `TransportException` with outcome `NotApplied`, respectively.
+No automatic retry or replay was added.
+
+Lock acquisition and inspection retain the cause; a refused renewal or release
+leaves the handle usable for a later explicit action. Queue publication and
+settlement use the same definite-refusal mapping, preserving an active
+caller-owned delivery after a refused settlement. Consumer cleanup still
+closes the local session before attempting Redis cleanup: `NotApplied` refers
+to that Redis operation, not to reversal of the local close. Receive and
+snapshot paths, where a reservation may already exist, retain their conservative
+classification. The new mapping is limited to the direct dispatch boundaries.
+
+| Consumer revision | Regression evidence | Accepted suite |
+| --- | --- | --- |
+| Lock `adf71482d3b10571eab08b0ac83389615f46702e` | 3 intended pre-fix failures | 26 tests / 199 assertions |
+| Queue `45d537112c3ea83456f5c5c1dff564295457ac37` | 7 intended pre-fix failures | 461 tests / 4,990 assertions; 99.0% line coverage |
+
+All 15 jobs for these exact consumer revisions passed:
+
+| CI run | Accepted scope |
+| --- | --- |
+| Lock [48986212274](https://github.com/componenta/lock-redis/actions/runs/48986212274) | 6/6 matrix jobs |
+| Lock [48986212298](https://github.com/componenta/lock-redis/actions/runs/48986212298) | 3/3 native-driver jobs |
+| Lock [48986212250](https://github.com/componenta/lock-redis/actions/runs/48986212250) | 1/1 mutation job |
+| Lock [48986212241](https://github.com/componenta/lock-redis/actions/runs/48986212241) | 1/1 load job |
+| Queue [48986217036](https://github.com/componenta/queue/actions/runs/48986217036) | 4/4 jobs: Redis 6.2/7.4/8.4 and paired benchmark |
+
+Lock reports 117/122 PHP mutations detected (95.90%), 20/20 targeted Lua
+mutations detected, and 105/111 executable PHP lines covered (94.59%). Queue
+retains 1,282/1,445 strict detections (88.72%), 90 untested mutations, 66
+uncovered and seven timeouts. Its displayed Pest score of 89.20% includes
+timeouts; the strict 90% target remains open. These public regression tests
+verify exception mapping, cause preservation, capability lifetime and absence
+of replay at the external Redis interface. They do not prove that an arbitrary
+custom executor obeys the before-dispatch exception guarantee.
+
+### Supplementary public temporal oracle
+
+The session artifacts `diagnostics/queue-time-public-results.json` and
+`diagnostics/queue-time-public-manifest.json` record 4,870 public scenarios
+over 1,238 inputs, including 244 overflow rejections, with zero mismatches.
+The independent Python oracle uses arbitrary-precision total microseconds;
+PHP observes only Queue's public publisher, receiver, delivery, lease and
+failure-store APIs with a controlled clock. The scenarios cover delayed
+publication, retry, lease renewal and failure redrive, including exact
+eligibility boundaries and recoverable state after an overflow refusal.
+The manifest records Queue `2bcf4914980617c0660ec43bab9195c8d92fe7b3`; all four
+InMemory source files it hashes are unchanged at `45d5371`. This is supplemental
+InMemory evidence, not Redis timing, network or concurrency validation, and
+does not add to the Pest totals or mutation numerator above.
+
+The shared Redis production source and consumer pins remain
+`5b6419b56e24c0f20a1b9b9a358cb052ba431882`. The preceding central report revision
+`0bea1af030c63c8a4d38a98b89867b8416f461ce` passed
+[CI 48983714460](https://github.com/componenta/redis/actions/runs/48983714460)
+(5/5 jobs); this documentation update does not claim another central code or
+test run.
+
+## Queue mapped-header allocation follow-up — 2026-12-12
+
+Queue revision
+[`6e4f3169ad567775ddfcd07919aa7e6054f9d2d5`](https://github.com/componenta/queue/commit/6e4f3169ad567775ddfcd07919aa7e6054f9d2d5)
+shares one fixed immutable transport Headers value inside `JsonMessageCodec`.
+The initializer holds no message, codec, limits or application context. All
+admission limits remain per call and per codec. JSON wire bytes and mapped
+header values are preserved; the codec's native snapshot is byte-identical in
+the tested fixture, and a preceding-version snapshot still works. Shared
+Headers identity may change native serialization of a larger composite object
+graph; no claim of byte identity for arbitrary object graphs is made.
+
+The exact final codec source SHA-256 is
+`5e8dacde3c8e3c08a864d7d516b0a0c89f2a4b3e99b2705825357eaab82009b0`.
+The same public codec tests passed on baseline and final candidate: 86 tests /
+849 assertions. Complete local acceptance passed 462 tests / 5,005 assertions,
+PHPStan MAX, style, platform requirements and the basic example. Source review
+was independent. This optimization has GREEN baseline evidence; the real
+pre-dispatch defect above has separate RED/GREEN evidence.
+
+Equal warmed batches on PHP 8.5.13 measured no extra allocation per codec.
+For 10,000 retained RawMessages, `memory_get_usage(false)` decreased from
+11,786,296 to 7,466,296 bytes: 432 fewer bytes per retained result, excluding
+the one already initialized shared value. This is a retained-allocation
+measurement, not an RSS or total Queue latency claim.
+
+Final-source paired encode ratios were 0.8968 (256 B), 0.9499 (64 KiB) and
+0.9471 (fresh codec after shared-value warmup). Every pair range crossed one.
+A real Redis 7.4.2 / Predis 3.8.0 run preserved all delivery and cleanup
+invariants over 10,000 measured round trips; final-source mean-latency ratios
+were 0.9086 and 1.0517 with wide variation. No stable encode percentage, full
+Queue speedup or CPU improvement is claimed. The allocation reduction is the
+accepted optimization benefit.
+
+The Queue
+[verification record](https://github.com/componenta/queue/blob/6e4f3169ad567775ddfcd07919aa7e6054f9d2d5/docs/verification.md#bounded-mapped-header-reuse--2026-12-12)
+contains runtime/source identities, all measurement-series summaries,
+limitations and the portable comparison command. Earlier prototype results,
+including apparent slowdowns, are retained separately and are not relabeled
+as final-source measurements. Main branches and releases remain untouched.
+
+Published optimization CI
+[48988366743](https://github.com/componenta/queue/actions/runs/48988366743)
+passed all four jobs. Redis 6.2/7.4/8.4 each passed 462 tests / 5,005 assertions,
+PHPStan MAX, style and 99.0% line coverage. The complete mutation result is
+1,285 detected, 91 untested, 66 uncovered and seven timeouts out of 1,449.
+Strict detected/generated is 88.68%; Pest displays 89.16% including timeouts.
+At this denominator, strict 90% requires 1,305 detections: 20 more than observed.
+
+The added survivor `0b16699acaa633ef` (`InstanceOfToFalse`) unconditionally
+recreates the same immutable Headers on every encode, restoring the preceding
+allocation behavior while preserving the promised public values. It remains
+in the official denominator; no identity assertion, exclusion, timeout credit
+or runner change was introduced to remove this allocation-only survivor.
