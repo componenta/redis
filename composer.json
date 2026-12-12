@@ -1,0 +1,29 @@
+{
+    "name": "componenta/redis",
+    "description": "Shared Redis execution contracts and transports for Componenta",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "php-64bit": "*"
+    },
+    "require-dev": {
+        "pestphp/pest": "^4.0",
+        "phpstan/phpstan": "^2.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Componenta\\Redis\\": "src/"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "scripts": {
+        "test": "@php vendor/bin/pest --fail-on-empty-test-suite",
+        "analyse": "@php vendor/bin/phpstan analyse src --level=max --no-progress"
+    }
+}

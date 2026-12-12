@@ -1,0 +1,28 @@
+name: Redis development verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  bootstrap:
+    name: PHP ${{ matrix.php }} runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+      - name: Validate manifest and resolve dependencies
+        run: |
+          composer validate --strict
+          composer install --prefer-dist --no-interaction
+          composer check-platform-reqs
+          php -v
+          composer show pestphp/pest
+          vendor/bin/pest --version

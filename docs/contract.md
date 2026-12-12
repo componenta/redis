@@ -1,0 +1,60 @@
+# Redis infrastructure contract — development baseline
+
+Status: proposed implementation contract, not a released API. PHP 8.4+ (64-bit), PSR-4 namespace Componenta\\Redis. Standalone library; no dependency on Queue, Lock, Rate Limiter, Config or DI. Optional client-specific dependencies must not enter the core runtime manifest.
+
+## Evidence and scope
+
+Existing consumers (inspect their actual revision again before migration):
+- [Rate Limiter Redis](https://github.com/componenta/rate-limiter-redis/tree/refactor/unify-throttle-rate-limiter): script executor accepts a nonempty key list, string arguments and mutation flag; native socket transport owns RESP, TLS, redirects and slot routing.
+- [Lock Redis](https://github.com/componenta/lock-redis/tree/refactor/unify-lock-contracts): script executor accepts a single key and mutation flag; PhpRedisExecutor validates ownership, connection mode, timeouts, disabled retries and complete integer replies.
+- [CQRS Transport Redis](https://github.com/componenta/cqrs-transport-redis/tree/main): command interface and Predis raw-command adapter.
+- [Queue Redis development](https://github.com/componenta/queue/tree/refactor/unify-redis-delivery): closure-based command boundary, Streams, delayed and failed records.
+
+Unify the infrastructure, not queue delivery or distributed-lock semantics. Do not copy domain exceptions or persisted state formats into this package. No ORM, generic cache, new Redis server, business scripts, automatic reconnection/replay or unrelated storage abstractions.
+
+## Intended API and ownership
+
+- RedisExecutorInterface: synchronous execution of one trusted raw command. Command arguments are binary-safe strings (integer values may be represented as exact decimal strings). Explicit operation effect and routing context are required where needed; never infer read-only safety from an arbitrary command name. Precise command representation is settled in the first execution slice.
+- RedisScriptExecutorInterface: execution of one trusted script with ordered keys, ordered binary-safe arguments, and explicit effect. A common helper may construct EVAL arguments; no implicit script replay or EVALSHA fallback unless non-execution is proven. Raw reply validation specific to Lock or Rate Limiter remains in the domain adapter.
+- RedisHashSlot: deterministic Redis Cluster slot calculation for arbitrary byte strings, 0..16383 inclusive. Use CRC16/XMODEM and Redis first opening brace/first subsequent closing brace rule, using the whole key when the first tag is empty or incomplete. No Unicode normalization or implicit key rewriting.
+- RedisKeyspace: shared explicit prefix/tag composition; preserve existing byte mappings when migrating consumers, keep domain-specific digest and storage formats in those consumers. No universal restrictions on raw Redis keys.
+- RedisScript: immutable script representation if required by the execution seam; script identity is not a storage key.
+- Connection/factory and capabilities: introduce only when actual consumer lifecycle, feature checks or driver composition justify a public contract; do not make a connection interface merely alias the executor.
+
+Supported RESP reply shapes must be defined per transport and normalized without loss (notably null versus false, integer versus numeric string, and nested server errors). A driver that cannot prove a particular reply complete must not silently report successful execution for that reply. Raw result typing and exact error mapping are part of the execution slice, not assumed equal across drivers.
+
+## Failure and lifetime guarantees
+
+1. Invalid local arguments are rejected before dispatch. Invalid command construction is a programming error, not Redis unavailability.
+2. A definite pre-dispatch failure is distinct from a possibly executed mutation. Never report a timeout, lost response, partial response or ambiguous driver result as definite non-execution.
+3. Redis script/transaction errors can occur after earlier effects. A server error alone is not proof of rollback. Preserve original failures for diagnostics, without placing credentials or raw sensitive payloads in library-generated messages.
+4. Never retry an ambiguous mutation. Explicit MOVED/ASK routing or script cache fallback may only occur with proven non-execution, a bounded budget, the correct authority and a verified endpoint; a Lock adapter may forbid redirects altogether.
+5. Reject inherited, busy, invalidated or incompatible connection state where relevant. Do not share synchronous dedicated transports between concurrent fibers, pipelines or subscription sessions. Borrowed connections have an explicit lifetime; do not silently close or reconfigure a caller-owned connection unless its contract says so.
+6. No weakening of existing finite timeout, TLS identity, endpoint allowlist, complete-reply or process/fiber isolation guarantees. Preserve authoritative-primary semantics. Domain code translates neutral transport outcomes into its own exceptions.
+7. No hidden key prefixes, serializers, compression, float conversion, or automatic retries by client libraries. Transport capabilities are explicit; reject unsupported modes before dispatch when possible.
+
+## Planned vertical slices and public verification boundaries
+
+| Slice / public seam | Detects | Does not establish |
+| --- | --- | --- |
+| RedisHashSlot | Literal known slot vectors; empty/incomplete/multiple braces; binary keys; differential real CLUSTER KEYSLOT | Network routing or failover |
+| RedisKeyspace | Exact bytes and co-location; original consumer key compatibility | Backend state schema |
+| RedisExecutorInterface | Observable raw command result, failure classification, no ambiguous replay | Driver correctness on every RESP shape |
+| RedisScriptExecutorInterface | Ordered script keys/arguments, raw result, failure classification | Domain script correctness |
+| PhpRedisExecutor | Same public execution contract on a dedicated real client; truncated reply and retry configuration | Predis or native socket behavior |
+| PredisExecutor | Same supported execution contract with real Predis; raw response and errors | Cluster failover unless separately demonstrated |
+| RedisSocketExecutor | Existing native transport guarantees with real Redis and controlled transport failure cases | Consumer-level delivery/lease semantics |
+
+The user approved implementing the previously proposed API; these are the named candidate acceptance boundaries. Confirm any additional or changed seam before new behavior tests. Test only public behavior; no private-method assertions or mocks of owned modules. Use independent literal or protocol oracles. A real controlled Redis instance is required for transport acceptance; fake replies do not replace integration evidence.
+
+## Order and migration
+
+1. Bootstrap actual Pest runner; verify reviewed bundled TDD dependency and observe intended RED before each minimal implementation. Start with RedisHashSlot, then keyspace.
+2. Agree exact execution/reply/failure shapes from consumer code; implement neutral execution and scripting slices.
+3. Move existing transport behavior without regression, beginning with one supported transport contract at a time; compare original contract suites, then real Redis 7.0/7.4/8.4 and supported PHP versions. Redis 6.2 Queue compatibility and 8.4-only limiter features are per-consumer requirements, not universal core floors.
+4. Migrate Rate Limiter, Lock and Queue on dedicated branches; do not modify their active work or legacy keys/state without migration evidence. CQRS Transport removal follows the separate Queue replacement project. Delete superseded implementations after consumer verification, rather than preserve duplicate compatibility contracts.
+5. Static analysis, coverage, mutation and real-server transport tests are separate evidence gates. Review and benchmark before release. No claim of release readiness from manifest validation or a fake backend.
+
+## Initial verification status
+
+At bootstrap the target repository contained only an initial license commit. Local PHP 8.4.24 CLI is available, but Composer, Pest, Redis server and the PHP Redis extension are absent; network DNS to getcomposer.org failed. No intended RED/GREEN or transport integration test has been executed. The bootstrap workflow establishes the dependency runner only; a passing bootstrap run is not a behavioral test pass. Do not implement new behavior until the required TDD runner and intended RED are available.
