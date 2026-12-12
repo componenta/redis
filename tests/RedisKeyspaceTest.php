@@ -22,3 +22,13 @@ test('a keyspace preserves exact consumer key bytes with or without an explicit 
     'binary data' => ["p\x00", "\xff\x00", "\x80{other}", "p\x00:{\xff\x00}:\x80{other}"],
     'raw suffix can contain braces' => ['p', null, '{other}', 'p:{other}'],
 ]);
+
+test('an explicit hash tag cannot be empty, preempted or prematurely closed', function (string $prefix, string $hashTag): void {
+    expect(fn () => new RedisKeyspace($prefix, $hashTag))
+        ->toThrow(InvalidArgumentException::class);
+})->with([
+    'empty tag' => ['p', ''],
+    'prefix already contains a complete tag' => ['p{other}', 'auth'],
+    'prefix contains an incomplete tag' => ['p{', 'auth'],
+    'tag contains a closing brace' => ['p', 'au}th'],
+]);
