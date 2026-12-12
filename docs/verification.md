@@ -182,3 +182,121 @@ Consumer metrics concern their own source scopes. Lock reports 105/111 executabl
 Each of Queue's Redis 6.2/7.4/8.4 jobs reports 452 passed / 4,931 assertions, no test skips, and 98.9% line coverage. Its mutation result is **1,279 detected + 93 surviving/untested + 66 uncovered + seven timeouts = 1,445 total**. Strict detection is **88.51%**; Pest's displayed 89.00% counts timeouts in the numerator. The desired Queue 90% gate is still open: at this denominator it needs at least 1,301 detections, 22 more than observed. Successful CI execution is not evidence that this separate quality target has been met.
 
 The integration scope is Lock, Rate Limiter and Queue on their unification branches. A bounded repository check also confirmed that `componenta/cqrs-transport-redis` remains active, not archived, at main `db58f47c784d00a27ab54a6417a5e0e553382a5e`, with its own command contract and Predis 2.3 adapter. Its [separate migration to cqrs-queue](https://github.com/componenta/queue/blob/b7da8c71af5983c724f9099b82f1e53441ec7408/docs/integrations.md#migration) retains old workers for draining existing messages. This slice does not claim removal of every legacy Redis boundary in the organization. Coordinated stable dependency releases, that migration, Queue's outstanding mutation work and review of the remaining uncovered central paths remain separate work.
+
+## Remaining mutation classification — 2026-12-12
+
+The report-only revision `8f3d27b82812726caf89c9b1bb809785c995461a` also
+passed [all five CI jobs](https://github.com/componenta/redis/actions/runs/48980873971).
+Its quality job `150653184091` retains the full result: 314 tests / 1,919
+assertions, 95.2% line coverage, 1,452/1,472 detected mutations (98.64%),
+20 uncovered, with no surviving or timeout mutations reported.
+
+All 20 uncovered entries were reviewed against the current source, public
+contracts and existing tests. The result is not a new official mutation score:
+
+| Classification | Count | Evidence and remaining limit |
+| --- | ---: | --- |
+| Existing public tests detect the mutation when explicitly selected | 12 | Five initial executor state flags, four native timeout boundary mutations, the initial RESP buffer and two initial offsets; each produced the expected public test failure |
+| Equivalent initial deadline | 2 | `request()` unconditionally replaces the initial value before its first read; both public replay checks pass |
+| Defensive paths or internal boundaries without an established public trigger | 6 | Predis exceptional cleanup, native stream setup cleanup, two certificate budget boundaries and two native certificate export guards; detection is not claimed |
+
+### Why existing tests do not enter the reported numerator
+
+Pest 4.7.8 uses mutation plugin 4.0.1 (`d9b32b60b2385e1688a68cc227594738ec26d96c`)
+and php-code-coverage 12.5.8. The plugin's
+[test selector](https://github.com/pestphp/pest-plugin-mutate/blob/d9b32b60b2385e1688a68cc227594738ec26d96c/src/MutationTest.php)
+uses only test IDs mapped to the mutated source lines. An empty mapping is
+reported as `Uncovered` without executing the mutation.
+[The Pest documentation](https://pestphp.com/docs/mutation-testing#pest-mutate-ignore)
+describes this limitation for non-executable declaration lines.
+
+Coverage exports confirmed the missing declaration mappings with both PCOV
+1.0.12 / PHP 8.4.28 and Xdebug 3.5.3 / PHP 8.5.13. PCOV checked the two
+socket/Predis tests (two assertions); Xdebug checked all 12 baseline cases
+(22 assertions). The called public methods have the expected test IDs,
+but property initializers are absent; Xdebug also
+omits the native timeout constants. Changing the coverage engine therefore
+does not repair this selection. The installed `--everything`, `--class`,
+`--id` and `covers()` mechanisms do not provide an all-tests fallback for
+these unmapped declarations.
+
+The separate replay used `PEST_MUTATION_TESTING` and `PEST_MUTATION_FILE`,
+the plugin's own worker stream override, with one exact source change per
+scratch file. Existing socket and Predis tests used disposable Redis 7.4.2;
+existing native timeout tests used the approved external driver model.
+Their baselines passed 12 tests / 22 assertions. All 12 targeted mutations
+failed for the expected reason: an invalid first-operation state, an
+incorrect accepted/rejected timeout boundary, or the wrong RESP result.
+Startup failures and timeouts were not counted. Original source hashes
+remained unchanged.
+
+| Source / mutation group | CI IDs | Replay classification |
+| --- | --- | --- |
+| Socket initial busy flag | `fd522c5851ff2a36` | Detected by the existing binary EVAL test |
+| Predis initial busy/failed flags | `c7aed402ac4ef7a2`, `e42fe2e4410c2e26` | Detected by the existing first PING test |
+| Native timeout lower/upper constants | `20f01f31689a46b0`, `fd3d71c5836dcc2e`, `9298cb84724ea6ba`, `5338f8370e806f8f` | Detected by the existing literal boundary tests |
+| Native initial busy/failed flags | `1e60b7471e6be9ff`, `6abcdccfec4c422e` | Detected by the existing accepted-boundary tests |
+| RESP initial buffer/offset | `307ba6f7367c8231`, `b4e90611c6588cff`, `34035aad57754456` | Detected by the existing binary EVAL test |
+| RESP initial deadline | `0b5f7573bd9348de`, `ac3a9693fc7fba12` | Equivalent before the first public request |
+| Predis / native setup cleanup | `05e8302c87ce6109`, `8c6f18eb2cc94878` | No supported deterministic public trigger established |
+| Certificate budget boundaries | `bdbfa5539940cb20`, `1a57b9ba1612d797` | Public reachability of the exact internal boundary not established |
+| Native certificate export guard | `badab093ebb62c75`, `ad5935f8aff0f246` | No supported deterministic public trigger established |
+
+The six defensive cases remain open evidence limits; they are not declared
+universally equivalent or removed from the denominator. The two deadline
+cases remain in the official denominator as well. This review found no new
+public regression gap among these 20 entries. No private-state tests,
+duplicate assertions, vendor patches or declaration rearrangements were
+introduced to change coverage metadata. Production source, dependency pins,
+the 95%/90% gates and main branches are unchanged.
+
+### Queue regression continuation
+
+Queue revision `2bcf4914980617c0660ec43bab9195c8d92fe7b3` adds two public
+regression cases through the common external execution interface: rejecting
+a negative persisted delivery offset even when the resulting total would be
+positive, and continuing to use a receiver after a short positive idle wait.
+The original implementation passes both. Scratch sensitivity checks verified
+the expected public failures for all three targeted mutations; this is a
+test-only strengthening, not a production bug-fix RED/GREEN claim.
+
+[CI 48983250713](https://github.com/componenta/queue/actions/runs/48983250713)
+passed the Redis 6.2/7.4/8.4 matrix and paired migration benchmark. The exact
+shared production source remains pinned to `5b6419b`. Each server job reports:
+
+| Queue metric | Prior `b7da8c7` | Current `2bcf491` |
+| --- | ---: | ---: |
+| Tests / assertions | 452 / 4,931 | 454 / 4,938 |
+| PHP line coverage | 98.9% | 99.0% |
+| Detected mutations | 1,279 | 1,282 |
+| Surviving / untested | 93 | 90 |
+| Uncovered | 66 | 66 |
+| Timeouts | 7 | 7 |
+| Strict detected / 1,445 | 88.51% | 88.72% |
+| Pest displayed score, including timeouts | 89.00% | 89.20% |
+
+No test skips are reported. PHPStan MAX, style, platform requirements, the
+basic example and the benchmark workload also passed. Benchmark completion
+does not establish an additional performance gain from these test changes.
+The strict 90% Queue target remains open: 1,301 detections are required,
+19 more at the unchanged denominator. The seven timeouts are not counted
+as detections.
+
+Queue's own declaration audit also replayed 12 of its 66 uncovered mutations
+against unchanged public tests: two Worker flags, two InMemory poll budgets,
+codec depth and seven envelope fields. All 12 were detected, with passing
+baselines of 11 tests / 68 assertions. This is supplementary evidence only,
+not an adjustment to the raw CI table above. The other skipped declarations
+and reviewed survivors retain their reported status; source review of an
+equivalent or unreachable candidate does not remove it from the denominator.
+
+An initial local full-mutation invocation was explicitly rejected as invalid.
+Workers could not find `php` on PATH; after correcting PATH, an explicit
+`--processes=4` option leaked into the non-parallel worker and produced an
+unknown-option startup failure. The installed plugin classifies nonzero
+worker exits as tested mutations, so its apparent 95.43% from that invocation
+is not accepted evidence. Exact worker stderr/stdout confirmed both causes.
+With corrected PATH and no explicit process-count option, an unchanged
+baseline passed 77 tests / 296 assertions and a known equivalent single
+mutation correctly survived. The complete result in the table comes from
+the independent published CI matrix, whose commands do not use that option.
