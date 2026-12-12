@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Redis\Transport;
 
+use Componenta\Redis\Internal\RedisArguments;
+
 use Componenta\Redis\Exception\{RedisIndeterminateException, RedisNotExecutedException, RedisReadFailedException};
 use Componenta\Redis\RedisHashSlot;
 use Componenta\Redis\RedisOperationEffect;
@@ -158,11 +160,11 @@ final class RedisSocketExecutor implements RedisScriptExecutorInterface
         if (count($keys) > 128 || count($arguments) > 1024) {
             throw new \InvalidArgumentException('Invalid Redis script arguments.');
         }
-        $keys = self::strings($keys);
+        $keys = RedisArguments::validate($keys, detachReferences: true);
         if ($keys === []) {
             throw new \InvalidArgumentException('Invalid Redis script arguments.');
         }
-        $arguments = self::strings($arguments);
+        $arguments = RedisArguments::validate($arguments, detachReferences: true);
         $slot = 0;
         if ($this->cluster) {
             $slot = RedisHashSlot::common(...$keys);
@@ -303,24 +305,6 @@ final class RedisSocketExecutor implements RedisScriptExecutorInterface
             $this->scriptDigestCache = [$script, $digest];
         }
         return $digest;
-    }
-
-    /** @param array<array-key, mixed> $values
-     * @return list<string>
-     */
-    private static function strings(array $values): array
-    {
-        if (!array_is_list($values)) {
-            throw new \InvalidArgumentException('Expected an ordered Redis argument list.');
-        }
-        $result = [];
-        foreach ($values as $value) {
-            if (!is_string($value)) {
-                throw new \InvalidArgumentException('Redis arguments must be strings.');
-            }
-            $result[] = $value;
-        }
-        return $result;
     }
 
     private function connection(string $node): RespConnection

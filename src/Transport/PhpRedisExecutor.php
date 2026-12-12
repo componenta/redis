@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Redis\Transport;
 
+use Componenta\Redis\Internal\RedisArguments;
+
 use Componenta\Redis\Exception\RedisIndeterminateException;
 use Componenta\Redis\Exception\RedisNotExecutedException;
 use Componenta\Redis\Exception\RedisReadFailedException;
@@ -99,22 +101,7 @@ final class PhpRedisExecutor implements RedisExecutorInterface
             throw new InvalidArgumentException('This transport supports only EVAL with integer replies.');
         }
 
-        foreach ([$arguments, $keys] as $list) {
-            if (!array_is_list($list)) {
-                throw new InvalidArgumentException('Redis keys and arguments must be ordered lists.');
-            }
-
-            foreach ($list as $value) {
-                if (!is_string($value)) {
-                    throw new InvalidArgumentException('Redis keys and arguments must contain only strings.');
-                }
-            }
-        }
-
-        if (count($arguments) < 2 || $arguments[1] !== (string) count($keys)
-            || array_slice($arguments, 2, count($keys)) !== $keys) {
-            throw new InvalidArgumentException('EVAL requires matching key count and routing keys.');
-        }
+        RedisArguments::validateScriptCommand($arguments, $keys);
     }
 
     private function receivedBytes(): int

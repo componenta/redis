@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Redis\Transport;
 
+use Componenta\Redis\Internal\RedisArguments;
+
 use Componenta\Redis\Exception\RedisExecutionException;
 use Componenta\Redis\Exception\RedisIndeterminateException;
 use Componenta\Redis\Exception\RedisNotExecutedException;
@@ -208,22 +210,11 @@ final class PredisExecutor implements RedisExecutorInterface
             throw new InvalidArgumentException('Redis connection-state commands are not supported by this executor.');
         }
 
-        foreach ([$arguments, $keys] as $list) {
-            if (!array_is_list($list)) {
-                throw new InvalidArgumentException('Redis keys and arguments must be ordered lists.');
-            }
-
-            foreach ($list as $value) {
-                if (!is_string($value)) {
-                    throw new InvalidArgumentException('Redis keys and arguments must contain only strings.');
-                }
-            }
-        }
-
-        if (in_array(strtoupper($command), ['EVAL', 'EVALSHA', 'EVAL_RO', 'EVALSHA_RO'], true)
-            && (count($arguments) < 2 || $arguments[1] !== (string) count($keys)
-                || array_slice($arguments, 2, count($keys)) !== $keys)) {
-            throw new InvalidArgumentException('Script key count and routing keys must agree.');
+        if (in_array(strtoupper($command), ['EVAL', 'EVALSHA', 'EVAL_RO', 'EVALSHA_RO'], true)) {
+            RedisArguments::validateScriptCommand($arguments, $keys);
+        } else {
+            RedisArguments::validate($arguments);
+            RedisArguments::validate($keys);
         }
     }
 

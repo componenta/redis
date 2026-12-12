@@ -959,3 +959,23 @@ test('transport accepts exact key and argument count bounds without changing bin
         expect(executeSocketScript($executor, $script, $keys, $args, true))->toBe(['ok']);
     });
 });
+
+
+test('socket script validation leaves the connection untouched before the next valid request', function (array $keys, array $arguments): void {
+    $source = 'return {"ok"}';
+    socketPeer(static function ($connection) use ($source): void {
+        socketRequireRedisCommand($connection, ['EVALSHA', sha1($source), '1', 'key']);
+        fwrite($connection, "*1\r\n$2\r\nok\r\n");
+    }, static function (RedisSocketExecutor $executor) use ($source, $keys, $arguments): void {
+        expect(fn () => executeSocketScript($executor, $source, $keys, $arguments, true))
+            ->toThrow(InvalidArgumentException::class)
+            ->and(executeSocketScript($executor, $source, ['key'], [], false))->toBe(['ok']);
+    });
+})->with([
+    'empty keys' => [[], []],
+    'associative keys' => [['named' => 'key'], []],
+    'sparse keys' => [[1 => 'key'], []],
+    'non-string key' => [[1], []],
+    'associative arguments' => [['key'], ['named' => 'arg']],
+    'non-string argument' => [['key'], [42]],
+]);
