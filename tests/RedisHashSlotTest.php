@@ -22,3 +22,14 @@ test('Redis Cluster hashes only the first nonempty brace pair, otherwise the who
     'empty key' => ['', 0],
     'binary key' => ["\x00\xff\x80", 4727],
 ]);
+
+test('a set of keys has a common slot only when their actual Redis slots agree', function (array $keys, ?int $expected): void {
+    expect(RedisHashSlot::common(...$keys))->toBe($expected);
+})->with([
+    'no keys' => [[], null],
+    'one key' => [['bar'], 5061],
+    'shared tag' => [['p:{auth}:stream', 'p:{auth}:delayed'], 13741],
+    'different slots' => [['foo', 'bar'], null],
+    'different hash materials with equal CRC slots' => [['key:56', 'key:3200'], 14754],
+    'binary hash tag' => [["a:{\xff\x00}:x", "b:{\xff\x00}:y"], 1023],
+]);
