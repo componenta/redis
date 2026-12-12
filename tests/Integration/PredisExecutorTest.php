@@ -259,3 +259,77 @@ test('Predis rejects an inherited executor after fork', function (): void {
         $executor->close();
     }
 })->group('redis-integration', 'predis-integration');
+
+test('Predis never reports or replays an uncertain mutation after transport loss', function (
+    string $fault,
+    string $replyShape,
+    string $source,
+): void {
+    $parameters = componentaPredisParameters();
+    $key = 'componenta:redis:test:' . bin2hex(random_bytes(16));
+    $process = proc_open(
+        ['python3', __DIR__ . '/Support/resp-fault-proxy.py', (string) $parameters['port'], $fault, $replyShape],
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+    );
+    if (!is_resource($process)) {
+        throw new RuntimeException('Cannot start the isolated loopback fault fixture.');
+    }
+    fclose($pipes[0]);
+    $observer = $executor = null;
+    $events = $errors = '';
+
+    try {
+        stream_set_timeout($pipes[1], 5);
+        $ready = fgets($pipes[1]);
+        if ($ready === false || !ctype_digit(trim($ready))
+            || (int) trim($ready) < 1 || (int) trim($ready) > 65535) {
+            throw new RuntimeException('Fault fixture did not report a valid loopback port.');
+        }
+
+        $observer = new PredisExecutor($parameters);
+        $executor = new PredisExecutor(['port' => (int) trim($ready)] + $parameters);
+        $scripts = new RedisScriptExecutor($executor);
+        $mutation = new RedisScript($source);
+
+        expect(fn () => $scripts->executeScript($mutation, [$key], [], RedisOperationEffect::MayMutate))
+            ->toThrow(RedisIndeterminateException::class)
+            ->and(fn () => $scripts->executeScript($mutation, [$key], [], RedisOperationEffect::MayMutate))
+            ->toThrow(RedisNotExecutedException::class)
+            ->and($observer->execute('GET', [$key], RedisOperationEffect::ReadOnly, [$key]))
+            ->toBe(str_starts_with($fault, 'request-') ? null : '1');
+    } finally {
+        try {
+            $executor?->close();
+            if ($observer !== null) {
+                try {
+                    $observer->execute('DEL', [$key], RedisOperationEffect::MayMutate, [$key]);
+                } finally {
+                    $observer->close();
+                }
+            }
+        } finally {
+            proc_terminate($process);
+            $events = stream_get_contents($pipes[1]);
+            $errors = stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            proc_close($process);
+        }
+    }
+
+    expect($errors)->toBe('')
+        ->and(explode("\n", trim($events)))->toBe([
+            'EVAL',
+            str_starts_with($fault, 'request-') ? 'TRUNCATE' : 'DROP',
+        ]);
+})->with([
+    'lost reply' => ['drop', 'integer', 'return redis.call("INCR", KEYS[1])'],
+    'partial integer' => ['partial-close', 'integer', 'return redis.call("INCR", KEYS[1])'],
+    'partial integer timeout' => ['partial-timeout', 'integer', 'return redis.call("INCR", KEYS[1])'],
+    'partial request' => ['request-close', 'integer', 'return redis.call("INCR", KEYS[1])'],
+    'partial request timeout' => ['request-timeout', 'integer', 'return redis.call("INCR", KEYS[1])'],
+    'reply timeout' => ['reply-timeout', 'integer', 'return redis.call("INCR", KEYS[1])'],
+    'partial bulk reply' => ['partial-close', 'bulk', 'return tostring(redis.call("INCR", KEYS[1]))'],
+    'partial nested array reply' => ['partial-close', 'array', 'return {redis.call("INCR", KEYS[1]), {"done"}}'],
+])->group('redis-integration', 'predis-integration');

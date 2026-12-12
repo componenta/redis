@@ -259,11 +259,11 @@ final class PredisExecutor implements RedisExecutorInterface
                 throw new InvalidArgumentException('Redis TLS must verify the server certificate and peer name.');
             }
 
-            $parameters['ssl'] = $ssl + [
+            $parameters['ssl'] = array_replace($ssl, [
                 'verify_peer' => true,
                 'verify_peer_name' => true,
                 'allow_self_signed' => false,
-            ];
+            ]);
         }
 
         $parameters['scheme'] = $scheme;

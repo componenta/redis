@@ -33,6 +33,7 @@ jobs:
           php -v
           php --ri redis
           composer show pestphp/pest
+          composer show predis/predis
           vendor/bin/pest --version
       - name: Public contract tests
         run: composer test
@@ -64,7 +65,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: ':redis'
+          extensions: 'pcntl, :redis'
           tools: composer:v2
           coverage: none
       - name: Verify the optional native dependency
@@ -74,3 +75,29 @@ jobs:
           composer install --prefer-dist --no-interaction
           composer check-platform-reqs
           composer test
+      - name: Start isolated Redis 6.2
+        env:
+          COMPONENTA_REDIS_TEST_PORT: '16379'
+        run: |
+          set -euo pipefail
+          docker run --detach --name componenta-redis-ci --publish 127.0.0.1:16379:6379 redis:6.2 redis-server --save '' --appendonly no
+          for attempt in $(seq 1 30); do
+            if docker exec componenta-redis-ci redis-cli ping | grep -qx PONG; then break; fi
+            sleep 1
+          done
+          docker exec componenta-redis-ci redis-cli ping | grep -qx PONG
+          docker exec componenta-redis-ci redis-server --version
+      - name: Predis contracts without Redis extension
+        env:
+          COMPONENTA_REDIS_TEST_PORT: '16379'
+        run: |
+          php -r 'if (extension_loaded("redis")) { throw new RuntimeException("Unexpected Redis extension."); }'
+          composer test:predis
+      - name: Verify the production dependency boundary
+        run: |
+          composer install --no-dev --prefer-dist --no-interaction
+          composer check-platform-reqs --no-dev
+          php -r 'require "vendor/autoload.php"; if (class_exists("Predis\\Client") || Componenta\\Redis\\RedisHashSlot::of("123456789") !== 12739) { throw new RuntimeException("Unexpected production dependency or result."); }'
+      - name: Stop isolated Redis
+        if: always()
+        run: docker rm -f componenta-redis-ci || true

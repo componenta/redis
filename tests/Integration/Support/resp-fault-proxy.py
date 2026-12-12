@@ -47,6 +47,9 @@ def main():
     if not 1 <= port <= 65535:
         raise ValueError("Invalid test arguments")
     fault = sys.argv[2]
+    shape = sys.argv[3] if len(sys.argv) > 3 else "integer"
+    if shape not in ("integer", "bulk", "array"):
+        raise ValueError("Invalid expected reply shape")
     if fault not in ("drop", "partial-close", "partial-timeout", "request-close", "request-timeout", "reply-timeout"):
         raise ValueError("Invalid network fault")
     dropped = False
@@ -80,11 +83,12 @@ def main():
                                 time.sleep(2.0)
                             break
                         server.sendall(raw)
-                        response, _ = frame(replies)
+                        response, value = frame(replies)
                         if response is None:
                             raise ValueError("Redis closed before replying")
                         if not dropped and operation:
-                            if response != b":1\r\n":
+                            expected = {"integer": b"1", "bulk": b"1", "array": [b"1", [b"done"]]}[shape]
+                            if value != expected:
                                 raise ValueError("Target mutation/inspection was not confirmed")
                             dropped = True
                             print("DROP", flush=True)
