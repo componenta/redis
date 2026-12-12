@@ -531,3 +531,210 @@ remains open: 1,305 detections are required at this denominator, eighteen more
 than observed. Classification does not remove any of the remaining entries.
 Only unification branches are changed; no main merge or release has been
 performed.
+
+## Shared receiver timing and cross-transport rate limits — 2026-12-12
+
+The shared Redis production source remains
+`5b6419b56e24c0f20a1b9b9a358cb052ba431882`. The preceding central report revision
+`d853f6ec7b4c937a6f1a0bb722c16798e4f6a075` passed
+[all five CI jobs](https://github.com/componenta/redis/actions/runs/48995181318),
+including 314 tests / 1,919 assertions, 95.2% PHP line coverage and 1,452/1,472
+strict mutation detections (98.64%, with 20 uncovered entries). This follow-up
+records consumer work; it does not change shared Redis source or consumer pins.
+
+### Rate Limiter: Predis and Socket on the same quota
+
+Revision
+[`4c4d5057e8900f8a5e76f7ce6ba276622e432969`](https://github.com/componenta/rate-limiter-redis/commit/4c4d5057e8900f8a5e76f7ce6ba276622e432969)
+adds explicit real-server integration profiles for the existing Predis and
+Socket bindings. Independent connections share one random keyspace. Public
+consume/inspect/reset scenarios verify both directions, including rejected
+cost without debit and an atomic batch rejected without partial debit.
+Buckets are registered before use; public cleanup attempts every reset and
+connection close while preserving the original failure. Bounded TTLs and
+disposable loopback servers limit residual test state.
+
+The ordinary fixture debits two units from capacity five, observes three from
+the other transport, rejects cost four without consuming those three, then
+resets to five. The Redis 8.4 atomic fixture uses capacities `[5, 3]` and costs
+`[2, 2]`: the first result is `[3, 1]`, a rejected repeat preserves both values,
+and resetting the second bucket permits a final accepted result `[1, 1]`.
+These independent numeric expectations observe public snapshots, not Lua records
+or private state. Real Rate Limiter and Redis modules are not replaced.
+
+Predis `^3.8` is added only as a development dependency. The two profiles live
+outside the default test directory and are selected explicitly with nonempty
+test discovery. Ordinary interoperability runs across PHP 8.4/8.5, Redis
+7.0/7.4/8.4 and stable/unified Rate Limiter core: twelve combinations. Atomic
+interoperability requires `REDIS_ATOMIC=1` and runs only in the four Redis 8.4
+combinations. Existing version/topology skips in other profiles remain explicit.
+
+| Accepted Rate Limiter scope | Result |
+| --- | --- |
+| [CI 49026956349](https://github.com/componenta/rate-limiter-redis/actions/runs/49026956349) | 20/20 jobs, all successful |
+| New ordinary Predis/Socket profile | 2 cases / 18 assertions; both directions |
+| New Redis 8.4 atomic profile | 2 cases / 26 assertions; both directions |
+| Quality default suite | 406 passed / 37,903 assertions; 19 topology/version skips |
+| Adapter PHP line coverage | 99.3%; excludes shared Redis/core dependencies and Lua |
+| Complete PHP mutation profile | 725 detected / 725 generated, strict 100%; no timeout, untested or uncovered mutation |
+| Mutation baseline suite | 412 passed / 37,966 assertions; 13 topology/version skips |
+
+Two additional neutral-executor dataset cases verify that before-dispatch
+`InvalidArgumentException` from consume and inspect becomes the existing
+`UnsupportedPolicyException` with the original cause. The production mapping
+already passes; neither this test-only change nor the interoperability profile
+is represented as a production bug-fix RED/GREEN.
+
+Local ordinary interoperability passed on PHP 8.5.13 / Redis 7.4.2 / Predis
+3.8.0. The complete local default suite passed 374 tests / 28,461 assertions,
+with 51 explicit topology/version skips. Atomic acceptance comes from the
+Redis 8.4 CI jobs above. Maximum-level PHPStan, Composer strict validation and
+source comparisons passed. All 20 shared Redis source files, 36 unified core
+source files and both imported conformance fixtures matched their reviewed
+pins; the unified core pin is `1b0b0d43d8ce6b425286fc86b0d0beac0da2505d`.
+Independent review found no fixture, cleanup or contract blocker.
+
+The native PhpRedis integer-EVAL profile is not used for Rate Limiter's array
+replies. This interoperability evidence does not make the transports' deployment
+and failure profiles identical: Predis remains conservative after server errors
+and terminal after close; Socket retains its documented reserved-error,
+NOSCRIPT/redirect and reconnect behavior. No general cluster/failover guarantee
+is added to the Predis profile. Consumer production source, Lua and production
+requirements are unchanged.
+
+### Queue: shared monotonic receive budgets
+
+Revision
+[`60658b0e84f2af34e64aaaa84ee2c160094ec937`](https://github.com/componenta/queue/commit/60658b0e84f2af34e64aaaa84ee2c160094ec937)
+composes the existing shared `MonotonicClockInterface`, `Deadline` and
+`SleeperInterface` through optional parameters on `RedisQueue::receiver()`.
+No-argument factory calls retain native defaults; `ReceiverInterface` and the
+existing duration range remain unchanged. Every positive call creates a local
+deadline before Redis I/O. Zero wait performs one bounded poll without time
+access. An acquired delivery returns even when its I/O completes after the
+budget, without subsequent timing access that could hide the delivery.
+
+Local clock/sleep failures preserve the original Throwable and do not by
+themselves invalidate an idle receiver or reclassify confirmed Redis maintenance.
+Explicit zero-wait recovery remains available; Worker keeps its existing
+close-before-propagating infrastructure errors. Redis still determines storage
+eligibility, ownership and settlement time. Queue does not duplicate Clock's
+contracts or import LockWaiter's stronger interval policy.
+
+This changes a production dependency: Queue now requires `componenta/clock:^2.1`,
+which introduces `ext-mbstring` for the whole installation. Local platform
+acceptance used its installed Symfony polyfill; CI installs the native extension.
+The reviewed development source is `3b99b84b23201e592960ef852da3a824b3e8703f`:
+all 29 installed Clock PHP files match, and the ten monotonic/deadline/sleeper
+dependency files are unchanged from the previously reviewed Clock pin
+`728700c39c9524abb3e13b954aab1b21bdd35151`. Exact checkout and installed-source
+checks cover both Queue CI profiles. Redis 1.0 and Clock 2.1 are still provisional
+unpublished dependencies; compatible releases are required before a stable Queue
+release. Production manifests contain no development path repositories.
+
+Two sequential test-first slices observed the intended original-exception
+identity failures, then passed unchanged assertions after connecting Clock and
+Sleeper. Clock alone passed 1 case / 5 assertions; both timing failure cases
+passed 2 / 10. Supplemental already-GREEN cases use real manual timing providers
+to verify I/O exhausting the budget, a late acquired delivery and a subsequent
+clock failure before new Redis I/O. The latter does not independently prove a
+full second successful budget; fresh Deadline creation is confirmed by review.
+
+Complete local acceptance passed 468 tests / 5,030 assertions with no skips,
+including the delivery contract file's 85 / 357. PHPStan MAX, style, manifest,
+platform and basic example passed. Independent production/API and test reviews
+found no blocker. Full TDD sequence, exact source/test hashes and dependency
+evidence are recorded in the Queue
+[verification record](https://github.com/componenta/queue/blob/60658b0e84f2af34e64aaaa84ee2c160094ec937/docs/verification.md#shared-monotonic-waiting-for-redis-receivers--2026-12-12).
+
+Published Queue [CI 49028004168](https://github.com/componenta/queue/actions/runs/49028004168)
+passed all four jobs. Redis 6.2, 7.4 and 8.4 each passed 468 tests / 5,030
+assertions with no skips, PHPStan MAX, style, the basic example and 99.0% PHP
+line coverage. The paired Redis migration benchmark also passed; that single
+CI run is functional acceptance, not evidence of a stable latency improvement.
+
+| Complete Queue mutation scope | Preceding `3a1bbec` | Accepted `60658b0` |
+| --- | ---: | ---: |
+| Generated | 1,449 | 1,442 |
+| Detected | 1,287 | 1,287 |
+| Untested | 89 | 82 |
+| Uncovered | 66 | 66 |
+| Timeout, not counted as detected | 7 | 7 |
+| Strict detected/generated | 88.82% | 89.25% |
+| Pest display, including timeout | 89.30% | 89.74% |
+
+The Queue source scope changed when native timing responsibilities moved to
+Clock. Aggregate detected count is unchanged; the higher percentage at the
+smaller denominator is not claimed as new detections on an unchanged program.
+Shared Clock/Redis dependency code is outside Queue's coverage and mutation
+scope. The strict 90% Queue target remains open: 1,298 detections are required
+at this denominator, eleven more than observed. No exclusions, timeout credit
+or runner/threshold changes have been applied. The earlier survivor registry
+remains evidence for its own revision rather than a current-source equivalence
+claim.
+
+PHP Pro 1.1.3, Pest Testing 1.4.5, the verified bundled original TDD snapshot and
+Design Software Interfaces 1.1.1 were applied. Independent ordinary reviews
+covered the changed production/API contracts, test boundaries and reports.
+This central change is documentation only; all consumer changes remain on their
+unification branches. No main merge or release was performed.
+
+### Queue follow-up: bounded positive pauses
+
+Test-only revision
+[`ff86deec8d762bd5b178a27f4d8061429f54351d`](https://github.com/componenta/queue/commit/ff86deec8d762bd5b178a27f4d8061429f54351d)
+adds literal 499 ns and 1,000 ns remaining-budget cases through the public
+Clock/Sleeper capabilities. The external recorder delegates to the real manual
+providers. It bounds only requested positive pauses: at those boundaries any
+positive integer-microsecond request must be 1 µs. Early return, absent sleep
+and zero no-ops are permitted. A following ready delivery supports normal
+settlement and cleanup without inspecting private state.
+
+Independent review rejected a passing prototype that required exactly 2 µs at
+1,001 ns and rejected zero no-ops. Those expectations would constrain a valid
+shorter polling policy and the shared Sleeper contract. The accepted test keeps
+the public budget bound without fixing a polling cadence. It does not claim to
+prove every rounding choice or to detect all remaining timing mutations.
+
+Two exact scratch faults from the preceding full CI produced intended assertion
+failures with unchanged final test bytes: `a3cffd33b7ac6576` changes division to
+multiplication (both rows detect 20,000 µs instead of 1), and
+`b09c5278f37b782f` changes the divisor to 999 (the exact-microsecond row detects
+2 µs instead of 1). Two allowed control variants stay GREEN: an additional zero
+no-op and a shorter 1 µs pacing cap. Source was restored byte-for-byte after
+every variant. No timeout or runner error was counted as a detection; these
+focused results are not added manually to the full-run numerator.
+
+After restoration, complete local acceptance passed 470 tests / 5,034
+assertions with no skips, PHPStan MAX and coding style. The final contract file
+passes 87 / 361. Production source, dependencies, thresholds and runners are
+unchanged from `60658b0`. The
+[Queue follow-up record](https://github.com/componenta/queue/blob/ff86deec8d762bd5b178a27f4d8061429f54351d/docs/verification.md#positive-receive-pause-bounds--2026-12-12)
+preserves the reviewed test hash, rejected prototype rationale and exact
+sensitivity/control outcomes. This is test-only characterization and mutation
+sensitivity evidence, not a historical production RED/GREEN.
+
+The exact published follow-up passed
+[CI 49029932324](https://github.com/componenta/queue/actions/runs/49029932324):
+all four jobs, including Redis 6.2/7.4/8.4 and the paired migration benchmark.
+Each core job passed 470 tests / 5,034 assertions, no skips, and 99.0% PHP line
+coverage. Production `src` tree is identical in parent and candidate
+(`2c136044979e4067bf7411136ae171ff04d9a70b`).
+
+| Complete Queue mutation scope | Parent `60658b0` | Accepted `ff86dee` |
+| --- | ---: | ---: |
+| Generated | 1,442 | 1,442 |
+| Detected | 1,287 | **1,289** |
+| Untested | 82 | 80 |
+| Uncovered | 66 | 66 |
+| Timeout, not counted as detected | 7 | 7 |
+| Strict detected/generated | 89.25% | **89.39%** |
+| Pest display, including timeout | 89.74% | 89.88% |
+
+The complete UNTESTED ID comparison confirms that only the two targeted
+scale-conversion mutations left the list, with no added survivor. This is the
+independent full-run confirmation on unchanged production source; no manual
+credit is used. The remaining strict 90% target requires nine further detections
+at this denominator (1,298 required). The 80 untested, 66 uncovered and seven
+timeout entries remain part of the full scope. Neither allowed-policy controls
+nor source-level reasoning remove them from that denominator.
