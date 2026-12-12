@@ -112,3 +112,24 @@ test('script execution preserves the transport failure and does not replay the o
     'mutation outcome unknown' => [Componenta\Redis\Exception\RedisIndeterminateException::class, RedisOperationEffect::MayMutate, null],
     'server error after a possible mutation' => [Componenta\Redis\Exception\RedisIndeterminateException::class, RedisOperationEffect::MayMutate, 'ERR'],
 ]);
+
+
+test('the general script bridge preserves scalar and null results with zero keys and does not use cache recovery', function (
+    string|int|array|null $reply,
+): void {
+    $transport = new class($reply) implements RedisExecutorInterface {
+        public array $requests = [];
+        public function __construct(private string|int|array|null $reply) {}
+
+        public function execute(string $command, array $arguments, RedisOperationEffect $effect, array $keys = []): string|int|array|null
+        {
+            $this->requests[] = [$command, $arguments, $effect, $keys];
+            return $this->reply;
+        }
+    };
+    $script = new RedisScript('return 1', reservesTransportErrors: true);
+    expect((new RedisScriptExecutor($transport))->executeScript($script, [], [], RedisOperationEffect::ReadOnly))->toBe($reply)
+        ->and($transport->requests)->toBe([
+            ['EVAL', ['return 1', '0'], RedisOperationEffect::ReadOnly, []],
+        ]);
+})->with([[null], [0], ['0'], [''], [[]]]);

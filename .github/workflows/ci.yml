@@ -101,7 +101,7 @@ jobs:
         run: |
           composer install --no-dev --prefer-dist --no-interaction
           composer check-platform-reqs --no-dev
-          php -r 'require "vendor/autoload.php"; if (class_exists("Predis\\Client") || Componenta\Redis\RedisHashSlot::of("123456789") !== 12739) { throw new RuntimeException("Unexpected production dependency or result."); }'
+          php -r 'require "vendor/autoload.php"; if (class_exists("Predis\\Client") || Componenta\Redis\RedisHashSlot::of("123456789") !== 12739) { throw new RuntimeException("Unexpected production dependency or result."); } try { new Componenta\Redis\Transport\PredisExecutor([]); throw new RuntimeException("Missing dependency was not rejected."); } catch (Componenta\Redis\Exception\RedisNotExecutedException) {}'
       - name: Stop isolated Redis
         if: always()
         run: docker rm -f componenta-redis-ci || true
@@ -146,11 +146,25 @@ jobs:
             sleep 1
           done
           docker exec componenta-redis-7000 redis-cli -p 7000 cluster info | grep -q 'cluster_state:ok'
+      - name: Start disposable Unix socket Redis
+        run: |
+          set -euo pipefail
+          directory="$RUNNER_TEMP/componenta-redis-unix"
+          mkdir -p "$directory"
+          docker run --detach --name componenta-redis-unix --network none \
+            --user "$(id -u):$(id -g)" -v "$directory:/sock" redis:8.4 redis-server \
+            --port 0 --unixsocket /sock/redis.sock --unixsocketperm 700 --save '' --appendonly no
+          for attempt in $(seq 1 30); do
+            if docker exec componenta-redis-unix redis-cli -s /sock/redis.sock ping | grep -qx PONG; then break; fi
+            sleep 1
+          done
+          docker exec componenta-redis-unix redis-cli -s /sock/redis.sock ping | grep -qx PONG
+          echo "COMPONENTA_REDIS_UNIX_SOCKET=$directory/redis.sock" >> "$GITHUB_ENV"
       - name: Native TLS and cluster contracts
         run: composer test:topology
       - name: Stop disposable topology
         if: always()
-        run: docker rm -f componenta-redis-tls componenta-redis-7000 componenta-redis-7001 componenta-redis-7002 || true
+        run: docker rm -f componenta-redis-unix componenta-redis-tls componenta-redis-7000 componenta-redis-7001 componenta-redis-7002 || true
   quality:
     name: Complete Redis coverage and mutation baseline
     runs-on: ubuntu-latest
@@ -204,10 +218,24 @@ jobs:
             sleep 1
           done
           docker exec componenta-redis-ci redis-cli ping | grep -qx PONG
+      - name: Start disposable Unix socket Redis
+        run: |
+          set -euo pipefail
+          directory="$RUNNER_TEMP/componenta-redis-unix"
+          mkdir -p "$directory"
+          docker run --detach --name componenta-redis-unix --network none \
+            --user "$(id -u):$(id -g)" -v "$directory:/sock" redis:8.4 redis-server \
+            --port 0 --unixsocket /sock/redis.sock --unixsocketperm 700 --save '' --appendonly no
+          for attempt in $(seq 1 30); do
+            if docker exec componenta-redis-unix redis-cli -s /sock/redis.sock ping | grep -qx PONG; then break; fi
+            sleep 1
+          done
+          docker exec componenta-redis-unix redis-cli -s /sock/redis.sock ping | grep -qx PONG
+          echo "COMPONENTA_REDIS_UNIX_SOCKET=$directory/redis.sock" >> "$GITHUB_ENV"
       - name: Measure complete PHP coverage
         run: composer test:coverage
       - name: Measure complete PHP mutation score
         run: composer test:mutation
       - name: Stop disposable topology
         if: always()
-        run: docker rm -f componenta-redis-ci componenta-redis-tls componenta-redis-7000 componenta-redis-7001 componenta-redis-7002 || true
+        run: docker rm -f componenta-redis-ci componenta-redis-unix componenta-redis-tls componenta-redis-7000 componenta-redis-7001 componenta-redis-7002 || true

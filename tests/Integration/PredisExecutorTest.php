@@ -231,7 +231,14 @@ test('Predis rejects an inherited executor after fork', function (): void {
                 $executor->execute('PING', [], RedisOperationEffect::ReadOnly);
                 exit(2);
             } catch (RedisNotExecutedException) {
-                exit(0);
+                try {
+                    $executor->close();
+                    exit(4);
+                } catch (RedisNotExecutedException) {
+                    exit(0);
+                } catch (Throwable) {
+                    exit(5);
+                }
             } catch (Throwable) {
                 exit(3);
             }
