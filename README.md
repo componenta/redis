@@ -2,7 +2,7 @@
 
 Shared Redis infrastructure for Componenta libraries. PHP 8.4+ (64-bit), with no runtime Composer dependencies or Redis PHP extension required.
 
-**Development package:** cluster slot and keyspace helpers, driver-neutral execution contracts and the EVAL bridge are available. The optional native PhpRedis transport supports integer-valued EVAL scripts. The optional Predis transport supports standalone synchronous RESP2 commands, including Redis Streams. The native socket transport is not implemented yet.
+**Development package:** cluster slot and keyspace helpers, driver-neutral execution contracts and the EVAL bridge are available. The optional native PhpRedis transport supports integer-valued EVAL scripts. The optional Predis transport supports standalone synchronous RESP2 commands, including Redis Streams. The dependency-free native socket script transport is also available with the bounded reply contract used by Rate Limiter.
 
 ## Cluster slot calculation
 
@@ -52,7 +52,7 @@ $result = $scripts->executeScript(
 );
 ```
 
-The bridge sends EVAL once and preserves the exact KEYS, ARGV, routing keys and operation effect. Invalid lists are rejected before dispatch. RedisScript retains its source bytes; the bridge does not cache or replay scripts.
+The bridge sends EVAL once and preserves the exact KEYS, ARGV, routing keys and operation effect. Invalid lists are rejected before dispatch. RedisScript retains its source bytes and an optional explicit reserved-error contract; the bridge does not cache or replay scripts.
 
 Successful RESP2 replies are strings, integers, null or ordered nested lists of successful replies. The transport must not convert a missing value to false, an integer to a string, or a driver failure to a success. A declared read-only operation must have no mutation effect, including delivery ownership or metadata changes. Use MayMutate when uncertain.
 
@@ -123,5 +123,34 @@ try {
 Use RedisScriptExecutor with the same adapter for Lua. Successful RESP2 results preserve string bytes, integers, null and ordered nested lists. A complete Redis server error preserves a validated error code and its previous cause, without treating a potential mutation as rolled back. A complete error reply can leave the connection synchronized; do not infer that the failed mutation is safe to retry. Network or incomplete-response failures invalidate the executor and it cannot reopen the connection.
 
 Use trusted single-node Predis parameters with RESP2, no persistence, asynchronous connection or retry configuration. The default connect and read/write timeouts are one second. Both must be finite and between 0.001 and 2147482 seconds. TCP is verified against real Redis 6.2, 7.4 and 8.4. The accepted Unix socket and TLS schemes have not been integration-tested in this slice; TLS certificate and peer-name verification cannot be disabled. No cluster routing, automatic retry, pipeline, transaction or subscription support. Commands that change connection modes or session state are rejected; use dedicated application operations. For EVAL/EVALSHA and read-only variants the supplied routing keys must agree with the wire keys.
+
+## Native socket script transport
+
+Componenta\Redis\Transport\RedisSocketExecutor implements RedisScriptExecutorInterface without Predis or ext-redis. It retains the bounded Rate Limiter protocol, authenticated TCP/TLS connections and explicit Redis Cluster routing.
+
+```php
+use Componenta\Redis\RedisOperationEffect;
+use Componenta\Redis\RedisScript;
+use Componenta\Redis\Transport\RedisSocketExecutor;
+
+$executor = new RedisSocketExecutor('127.0.0.1:6379');
+
+try {
+    $reply = $executor->executeScript(
+        new RedisScript('return {42, ARGV[1]}'),
+        ['orders:{42}:state'],
+        ['value'],
+        RedisOperationEffect::ReadOnly,
+    ); // [42, 'value']
+} finally {
+    $executor->close();
+}
+```
+
+By default the socket executor sends EVAL and conservatively classifies server errors. Only set RedisScript::$reservesTransportErrors to true for an audited script whose reserved transport errors cannot originate from the script, including propagated command errors. That explicit promise permits EVALSHA cache recovery and validated Redis Cluster redirects. It is not inferred from the source or operation effect. The shared RedisScriptExecutor bridge ignores this promise and continues to dispatch one EVAL.
+
+The socket transport accepts 1–128 keys and at most 1024 string arguments. Its success reply is a flat list of at most 259 supported RESP2 elements: nonnegative integers up to 4503599627370495, bounded strings, or null bulk values. Bulk strings are limited to 256 bytes, control lines to 4094 bytes excluding CRLF. These are the existing bounded Rate Limiter transport limits, not limits on the general RedisExecutorInterface. Use PredisExecutor for ordinary commands or larger/nested reply shapes.
+
+Configure the constructor with trusted seed host:port, optional cluster mode and explicitly allowed clusterNodes, optional username/password, TLS and CA/client certificate files, connectTimeout/commandTimeout in (0, 60] seconds and maxRedirects in 0–16. TLS requires ext-openssl, native chain and name validation and matching typed SAN; common-name fallback is insufficient. No ambiguous mutation is replayed. A failed connection is discarded; a later independent operation may establish a new connection. close() closes cached connections and resets cluster routing, not the executor's ability to accept a new independent operation.
 
 See the [development contract](docs/contract.md) and [verification record](docs/verification.md).
