@@ -11,7 +11,7 @@ use Componenta\Redis\RedisScriptExecutor;
 use Componenta\Redis\Transport\PhpRedisExecutor;
 
 /** Only an explicitly configured disposable loopback test server may be used. */
-function componentaPhpRedisClient(): Redis
+function componentaRedisTestPort(): int
 {
     $port = getenv('COMPONENTA_REDIS_TEST_PORT');
     if (!extension_loaded('redis') || !is_string($port) || !ctype_digit($port)
@@ -19,8 +19,14 @@ function componentaPhpRedisClient(): Redis
         throw new RuntimeException('Configure phpredis and an explicit disposable loopback Redis test port.');
     }
 
+    return (int) $port;
+}
+
+function componentaPhpRedisClient(?int $proxyPort = null): Redis
+{
+    $port = $proxyPort ?? componentaRedisTestPort();
     $client = new Redis();
-    if (!$client->connect('127.0.0.1', (int) $port, 1.0, null, 0, 1.0)
+    if (!$client->connect('127.0.0.1', $port, 1.0, null, 0, 1.0)
         || !$client->setOption(Redis::OPT_MAX_RETRIES, 0)) {
         throw new RuntimeException('Cannot configure the isolated Redis test connection.');
     }
@@ -131,11 +137,11 @@ test('PhpRedis rechecks retry and timeout configuration before every operation',
     }
 })->group('redis-integration');
 
-test('PhpRedis refuses pipeline or transaction mode before dispatch', function (int $mode): void {
+test('PhpRedis refuses pipeline or transaction mode before dispatch', function (string $mode): void {
     $client = componentaPhpRedisClient();
     try {
         $executor = new PhpRedisExecutor($client);
-        $client->multi($mode);
+        $client->multi($mode === 'pipeline' ? Redis::PIPELINE : Redis::MULTI);
         expect(fn () => $executor->execute('EVAL', ['return 1', '0'], RedisOperationEffect::MayMutate))
             ->toThrow(RedisNotExecutedException::class);
     } finally {
@@ -143,7 +149,7 @@ test('PhpRedis refuses pipeline or transaction mode before dispatch', function (
             $client->close();
         }
     }
-})->with([Redis::PIPELINE, Redis::MULTI])->group('redis-integration');
+})->with(['pipeline', 'transaction'])->group('redis-integration');
 
 test('a disconnected PhpRedis client is never implicitly reopened during preflight', function (): void {
     $client = componentaPhpRedisClient();
@@ -227,3 +233,73 @@ test('an executor cannot be cloned or serialized into another connection owner',
         }
     }
 })->group('redis-integration');
+
+test('network loss never confirms or replays an uncertain Redis mutation', function (string $fault): void {
+    $port = componentaRedisTestPort();
+    $key = 'componenta:redis:test:' . bin2hex(random_bytes(16));
+    $process = proc_open(
+        ['python3', __DIR__ . '/Support/resp-fault-proxy.py', (string) $port, $fault],
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+    );
+    if (!is_resource($process)) {
+        throw new RuntimeException('Cannot start the isolated loopback fault fixture.');
+    }
+    fclose($pipes[0]);
+    $observer = $client = null;
+    $events = $errors = '';
+
+    try {
+        stream_set_timeout($pipes[1], 5);
+        $ready = fgets($pipes[1]);
+        if ($ready === false || !ctype_digit(trim($ready))
+            || (int) trim($ready) < 1 || (int) trim($ready) > 65535) {
+            throw new RuntimeException('Fault fixture did not report a valid loopback port.');
+        }
+
+        $observer = componentaPhpRedisClient();
+        $client = componentaPhpRedisClient((int) trim($ready));
+        $scripts = new RedisScriptExecutor(new PhpRedisExecutor($client));
+        $reads = new RedisScriptExecutor(new PhpRedisExecutor($observer));
+        $mutation = new RedisScript('return redis.call("INCR", KEYS[1])');
+
+        expect(fn () => $scripts->executeScript($mutation, [$key], [], RedisOperationEffect::MayMutate))
+            ->toThrow(RedisIndeterminateException::class)
+            ->and(fn () => $scripts->executeScript($mutation, [$key], [], RedisOperationEffect::MayMutate))
+            ->toThrow(RedisNotExecutedException::class)
+            ->and($reads->executeScript(
+                new RedisScript('return tonumber(redis.call("GET", KEYS[1]) or "0")'),
+                [$key],
+                [],
+                RedisOperationEffect::ReadOnly,
+            ))->toBe(str_starts_with($fault, 'request-') ? 0 : 1);
+    } finally {
+        try {
+            if ($client !== null && $client->isConnected()) {
+                $client->close();
+            }
+            if ($observer !== null) {
+                try {
+                    $observer->rawCommand('DEL', $key);
+                } finally {
+                    $observer->close();
+                }
+            }
+        } finally {
+            // The proxy remains available for retries until the client is finished.
+            proc_terminate($process);
+            $events = stream_get_contents($pipes[1]);
+            $errors = stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            proc_close($process);
+        }
+    }
+
+    expect($errors)->toBe('')
+        ->and(explode("\n", trim($events)))->toBe([
+            'EVAL',
+            str_starts_with($fault, 'request-') ? 'TRUNCATE' : 'DROP',
+        ]);
+})->with(['drop', 'partial-close', 'partial-timeout', 'request-close', 'request-timeout', 'reply-timeout'])
+    ->group('redis-integration');
