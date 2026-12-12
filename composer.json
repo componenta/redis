@@ -29,7 +29,9 @@
         "test:redis": "@php vendor/bin/pest --group=redis-integration --exclude-group=socket-topology --fail-on-empty-test-suite --fail-on-skipped",
         "test:predis": "@php vendor/bin/pest --group=predis-integration --fail-on-empty-test-suite --fail-on-skipped",
         "test:socket": "@php vendor/bin/pest --group=socket-integration --fail-on-empty-test-suite --fail-on-skipped",
-        "test:topology": "@php vendor/bin/pest --group=socket-topology --fail-on-empty-test-suite --fail-on-skipped"
+        "test:topology": "@php vendor/bin/pest --group=socket-topology --fail-on-empty-test-suite --fail-on-skipped",
+        "test:coverage": "@php vendor/bin/pest --coverage --fail-on-empty-test-suite --fail-on-skipped",
+        "test:mutation": "@php vendor/bin/pest --mutate --everything --parallel --processes=4 --fail-on-empty-test-suite --fail-on-skipped"
     },
     "suggest": {
         "ext-redis": "Optional PhpRedisExecutor requires phpredis >=6.1 <7.0 on a compatible PHP runtime.",
