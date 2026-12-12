@@ -419,3 +419,115 @@ recreates the same immutable Headers on every encode, restoring the preceding
 allocation behavior while preserving the promised public values. It remains
 in the official denominator; no identity assertion, exclusion, timeout credit
 or runner change was introduced to remove this allocation-only survivor.
+
+## Mixed-transport leases and Queue survivor review — 2026-12-12
+
+This follow-up changes consumer tests, integration documentation and one
+development dependency. Shared Redis, Lock and Queue production sources are
+unchanged from their preceding reviewed revisions. All consumer CI fixtures
+retain the exact shared Redis source pin `5b6419b56e24c0f20a1b9b9a358cb052ba431882`.
+The preceding central report `cebd72f9646773472daf4f3ac7524e137d70059a` passed
+[five CI jobs](https://github.com/componenta/redis/actions/runs/48988862359),
+including 314 tests / 1,919 assertions, 95.2% line coverage and 1,452/1,472
+strict mutation detections (98.64%); 20 uncovered entries remain in that
+denominator. Those numbers belong to that revision, not a new local core run.
+
+### Lock: Predis and PhpRedis on the same lease state
+
+Lock revision
+[`b771c570772e3c8e1cef310fff79c0e7bc2cef11`](https://github.com/componenta/lock-redis/commit/b771c570772e3c8e1cef310fff79c0e7bc2cef11)
+adds an explicit `composer test:redis-predis` profile. The existing public
+script interface already supports this composition. Two real managers use
+independent Predis and native connections with the same primary, database and
+random namespace. The ten scenarios exercise both transport directions:
+exclusive acquisition and renewal, shared-reader exclusion of writers,
+distinct textual/binary keys, and stale renewal/release after another owner
+acquires a successor. Only public acquisition and lease methods are asserted.
+
+All granted handles are tracked for cleanup before the connections close;
+TTLs are bounded and the server is disposable. The new file is outside the
+default offline test directory and is selected explicitly. Predis `^3.8` is a
+development dependency; the consumer's production requirements, Lua and stored
+key representation are unchanged. Documentation includes the optional binding
+and its connection lifecycle. This is new integration evidence, not a claim
+that a production defect was fixed.
+
+| Accepted Lock CI | Result |
+| --- | --- |
+| [PHP/Redis matrix 48994464431](https://github.com/componenta/lock-redis/actions/runs/48994464431) | 6/6 jobs; PHP 8.4/8.5 × Redis 7.0/7.4/8.4 |
+| Mixed Predis/native profile in every matrix job | 10 tests / 64 assertions each, no skips; Predis 3.8.0 and phpredis 6.3.0 |
+| Existing default suite in every matrix job | 26 tests / 199 assertions |
+| [Native-driver matrix 48994464434](https://github.com/componenta/lock-redis/actions/runs/48994464434) | 3/3 jobs for verified phpredis 6.1.0, 6.2.0 and 6.3.0; this is the existing native profile |
+| [Mutation diagnostics 48994464425](https://github.com/componenta/lock-redis/actions/runs/48994464425) | 117/122 PHP detections (95.90%); 20/20 named Lua faults; no timeouts or unclassified errors |
+| Adapter PHP executable lines | 105/111 (94.59%); scope excludes the extracted transport and Lua |
+
+All ten triggered jobs passed. The new mixed-transport profile does not expand
+the adapter's single-primary deployment model or establish arbitrary failover
+safety. No new load result is claimed for this test-only change. Local PHP
+8.5.13 / Redis 7.4.2 checks also passed; all 20 installed Redis source files
+matched the shared source, and installed Predis matched the existing 3.8.0
+fixture. Independent review found no fixture, cleanup or contract blocker.
+
+### Queue: two public test gaps and all 91 survivor classifications
+
+Queue revision
+[`3a1bbec2d8860d7d7372b4fc5e39c2d84f4f1f67`](https://github.com/componenta/queue/commit/3a1bbec2d8860d7d7372b4fc5e39c2d84f4f1f67)
+strengthens original-cause preservation after automatic failure capture and
+warning-free zero exponential backoff with fractional multipliers and large
+valid retry ordinals. Current production passes both assertions. Exact scratch
+replays of `635e6d6aeb7c33ad` and `e2d54ced03907d27` fail for the intended
+cause-identity assertion and PHP diagnostic, respectively. Test hashes stayed
+fixed across the baseline/replay pairs. No source correction, fake historical
+RED or manual addition to the mutation numerator is claimed.
+
+The complete
+[91-entry review registry](https://github.com/componenta/queue/blob/3a1bbec2d8860d7d7372b4fc5e39c2d84f4f1f67/docs/evidence/redis-integration-mutations.json)
+records every original UNTESTED ID once, with its path, operator, classification,
+reason and execution status. Only the two useful scenarios were replayed in
+this follow-up. The other classifications are source/specification review.
+
+| Category in preceding revision `6e4f316` | Entries | Remaining evidence boundary |
+| --- | ---: | --- |
+| Public tests strengthened | 2 | Focused exact mutants produce intended failures |
+| Public contract or reachable-state invariant | 58 | Explanation is scoped to the supported API, not arbitrary internal state |
+| Opaque identity/key parameters | 8 | Byte counts/prefixes are not promised; changed entropy is not mathematical equivalence |
+| Timing proof open | 13 | Native monotonic time and sleep are not controlled at the approved executor seam |
+| Finite arithmetic oracle only | 4 | Existing independent 4,870-scenario evidence does not prove the entire numeric domain |
+| Resource proof open | 3 | Final input rejection does not prove the earlier allocation bound |
+| Allocation-only difference | 2 | Public values are preserved while allocation behavior changes |
+| Complexity-only difference | 1 | Pagination output is unchanged but the remaining store is scanned |
+| **Total** | **91** | No exclusion or denominator adjustment |
+
+Current guards and pagination behavior remain intact. Timing changes are not
+all equivalent: some mutants add waiting after the budget is spent, change
+zero default wait or remove pacing. No private function replacement, flaky
+wall-clock assertion, resource-exhaustion payload or artificial identity
+promise was added to force a detection. The earlier codec allocation saving
+is retained; these new tests do not establish another performance gain.
+
+Complete local Queue acceptance passed 465 tests / 5,012 assertions, no skips,
+PHPStan MAX, style, platform requirements and the basic example. The exact
+published revision's complete
+[CI run 48994644011](https://github.com/componenta/queue/actions/runs/48994644011)
+passed all four jobs: Redis 6.2/7.4/8.4 plus the paired migration benchmark.
+Every server job reported the same 465 tests / 5,012 assertions, 99.0% line
+coverage and complete mutation result:
+
+| Queue mutation result | Preceding `6e4f316` | Accepted `3a1bbec` |
+| --- | ---: | ---: |
+| Generated | 1,449 | 1,449 |
+| Detected | 1,285 | **1,287** |
+| Untested | 91 | 89 |
+| Uncovered | 66 | 66 |
+| Timeout, not counted as detected | 7 | 7 |
+| Strict detected/generated | 88.68% | **88.82%** |
+| Pest display, including timeout | 89.16% | 89.30% |
+
+Comparing the complete survivor ID lists confirms that only the two targeted
+IDs left UNTESTED; no new survivor appeared and the 66 uncovered IDs are
+unchanged. This is the independent full-run confirmation of the focused
+replays, without runner, threshold or source changes. The strict 90% target
+remains open: 1,305 detections are required at this denominator, eighteen more
+than observed. Classification does not remove any of the remaining entries.
+Only unification branches are changed; no main merge or release has been
+performed.
