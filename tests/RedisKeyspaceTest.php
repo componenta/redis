@@ -32,3 +32,24 @@ test('an explicit hash tag cannot be empty, preempted or prematurely closed', fu
     'prefix contains an incomplete tag' => ['p{', 'auth'],
     'tag contains a closing brace' => ['p', 'au}th'],
 ]);
+
+test('a serialized keyspace round trips without losing binary configuration', function (): void {
+    $original = new RedisKeyspace("p\x00", "\xff");
+    $restored = unserialize(serialize($original), ['allowed_classes' => [RedisKeyspace::class]]);
+
+    expect($restored)->toBeInstanceOf(RedisKeyspace::class)
+        ->and($restored->key("\x80"))->toBe("p\x00:{\xff}:\x80");
+});
+
+test('restoring a keyspace rejects malformed or invalid persisted configuration', function (string $state): void {
+    $serialized = sprintf('O:%d:"%s":%s', strlen(RedisKeyspace::class), RedisKeyspace::class, $state);
+
+    expect(fn () => unserialize($serialized, ['allowed_classes' => [RedisKeyspace::class]]))
+        ->toThrow(InvalidArgumentException::class);
+})->with([
+    'empty tag' => ['2:{s:6:"prefix";s:1:"p";s:7:"hashTag";s:0:"";}'],
+    'preempted tag' => ['2:{s:6:"prefix";s:4:"p{x}";s:7:"hashTag";s:1:"y";}'],
+    'missing hash tag' => ['1:{s:6:"prefix";s:1:"p";}'],
+    'wrong tag type' => ['2:{s:6:"prefix";s:1:"p";s:7:"hashTag";i:42;}'],
+    'unknown member' => ['3:{s:6:"prefix";s:1:"p";s:7:"hashTag";N;s:1:"x";N;}'],
+]);
