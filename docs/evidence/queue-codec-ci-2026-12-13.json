@@ -1,0 +1,803 @@
+{
+  "schema_version": 1,
+  "kind": "Exact push CI checkpoint and qualified codec record correspondence; projection of existing accepted evidence, no new execution.",
+  "current": {
+    "repo": "componenta/queue",
+    "branch": "refactor/unify-redis-delivery",
+    "commit": "b9fcc767839ca35075a28cace9126d86871d1eaa",
+    "event": "push",
+    "run_id": 49119993153,
+    "run_attempt": 1,
+    "url": "https://github.com/componenta/queue/actions/runs/49119993153",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs_passed": 4,
+    "source_tree": "fd316a894bd64759fa3aea33f9257d96dd9aaa3d",
+    "source_url": "https://github.com/componenta/queue/tree/b9fcc767839ca35075a28cace9126d86871d1eaa/src"
+  },
+  "commit_tree": "34d5c45577074e609ffafd5feca85faa2b5deaa4",
+  "parent": {
+    "commit": "8d3e47107d9eb47199419914ed79d1c7cf51edc8",
+    "run_id": 49118166165,
+    "source_tree": "1c97d8bf258ffcc7fda8b938f15b6107c3054396",
+    "url": "https://github.com/componenta/queue/actions/runs/49118166165",
+    "source_url": "https://github.com/componenta/queue/tree/8d3e47107d9eb47199419914ed79d1c7cf51edc8/src"
+  },
+  "source_identity": {
+    "source_trees": {
+      "current": "fd316a894bd64759fa3aea33f9257d96dd9aaa3d",
+      "parent": "1c97d8bf258ffcc7fda8b938f15b6107c3054396"
+    },
+    "unchanged_identities": {
+      "tests": {
+        "current": "b026a82a8869404007dd38f5be5d967c455d2d0d",
+        "parent": "b026a82a8869404007dd38f5be5d967c455d2d0d"
+      },
+      ".github": {
+        "current": "ef0854c539b73c5094e5a9027b26d592cf6899cb",
+        "parent": "ef0854c539b73c5094e5a9027b26d592cf6899cb"
+      },
+      "composer.json": {
+        "current": "aa44aa42e423b6ff8f1274eea8d340760687b714",
+        "parent": "aa44aa42e423b6ff8f1274eea8d340760687b714"
+      },
+      "phpunit.xml": {
+        "current": "5fec065048b11feadf51db34107714e90d71f373",
+        "parent": "5fec065048b11feadf51db34107714e90d71f373"
+      }
+    },
+    "changed_source_paths": [
+      "src/Codec/JsonMessageCodec.php"
+    ],
+    "changed_paths": [
+      "benchmarks/codec-member-decode.md",
+      "benchmarks/codec-member-decode.php",
+      "benchmarks/compare-codec-members.py",
+      "docs/evidence/codec-member-decode-comparison-2026-12-13.json",
+      "docs/evidence/redis-integration-mutations-2026-12-13.json",
+      "docs/verification.md",
+      "src/Codec/JsonMessageCodec.php"
+    ],
+    "committed_file_sha256": {
+      "src/Codec/JsonMessageCodec.php": "e2a40087990897998b3d0878b9e6f39b3bd2852ee93ae4d2c0af1e54f54352f1",
+      "src/InMemory/Internal/Time.php": "ff686b652c9a92355dedb7adac814411f48320f8ee94bb9237d9157b199f4088",
+      "tests/Integration/InMemory/NativeTimeReconstructionTest.php": "87f3559db74b06889b8fdf201507a8c472042dfaa5948172e30eca8c98680417",
+      "benchmarks/codec-member-decode.php": "e0b6b2d247404fe56f5a4abb19822b59092570d00468178d938a5378c1eac47b",
+      "benchmarks/compare-codec-members.py": "6da04b9ad31e5f802d749a4385a68c9ab3a6212ff7779e7b861dc0e7c3925dfb",
+      "docs/evidence/codec-member-decode-comparison-2026-12-13.json": "c600ca6220dfecd12d3342187c100cac80803a45e0b439a1694043e84dbed1e9"
+    },
+    "compare_url": "https://github.com/componenta/queue/compare/8d3e47107d9eb47199419914ed79d1c7cf51edc8...b9fcc767839ca35075a28cace9126d86871d1eaa",
+    "codec_url": "https://github.com/componenta/queue/blob/b9fcc767839ca35075a28cace9126d86871d1eaa/src/Codec/JsonMessageCodec.php"
+  },
+  "metrics_common_to_all_three_redis_profiles": {
+    "suites": [
+      {
+        "passed": 499,
+        "failed": 0,
+        "skipped": 0,
+        "risky": 0,
+        "todo": 0,
+        "assertions": 5203
+      },
+      {
+        "passed": 499,
+        "failed": 0,
+        "skipped": 0,
+        "risky": 0,
+        "todo": 0,
+        "assertions": 5203
+      },
+      {
+        "passed": 499,
+        "failed": 0,
+        "skipped": 0,
+        "risky": 0,
+        "todo": 0,
+        "assertions": 5203
+      }
+    ],
+    "coverage_percent": 99.1,
+    "generated": 1465,
+    "mutation_files": 41,
+    "detected": 1301,
+    "untested": 91,
+    "uncovered": 66,
+    "timeouts": 7,
+    "strict_percent": 88.80546075085324,
+    "pest_display_percent": 89.28,
+    "strict_90_additional_detections": 18,
+    "style": {
+      "fixable": 0,
+      "files": 110
+    },
+    "phpstan_no_errors": true,
+    "php": "8.5.13"
+  },
+  "profiles": [
+    {
+      "name": "core (6.2)",
+      "job_id": 151098874387,
+      "url": "https://github.com/componenta/queue/actions/runs/49119993153/job/151098874387",
+      "redis": "6.2.24",
+      "raw_log_sha256": "0c2af8bfd19b14ad58c2a2cd9ba051058b9399913eaa3c2f1c060d5950399346",
+      "observed_counts": {
+        "tests": 499,
+        "assertions": 5203,
+        "skipped": 0,
+        "coverage_percent": 99.1,
+        "style": {
+          "fixable": 0,
+          "files": 110
+        },
+        "phpstan_no_errors": true,
+        "generated": 1465,
+        "detected": 1301,
+        "untested": 91,
+        "uncovered": 66,
+        "timeouts": 7,
+        "strict_percent": 88.80546075085324,
+        "pest_display_percent": 89.28
+      },
+      "parent_job_id": 151093132238,
+      "parent_job_url": "https://github.com/componenta/queue/actions/runs/49118166165/job/151093132238"
+    },
+    {
+      "name": "core (7.4)",
+      "job_id": 151098874426,
+      "url": "https://github.com/componenta/queue/actions/runs/49119993153/job/151098874426",
+      "redis": "7.4.12",
+      "raw_log_sha256": "d0a4a56e84dd3b8a89f9062b6ca7a9dde4d595b6853257bd13f15723ae645456",
+      "observed_counts": {
+        "tests": 499,
+        "assertions": 5203,
+        "skipped": 0,
+        "coverage_percent": 99.1,
+        "style": {
+          "fixable": 0,
+          "files": 110
+        },
+        "phpstan_no_errors": true,
+        "generated": 1465,
+        "detected": 1301,
+        "untested": 91,
+        "uncovered": 66,
+        "timeouts": 7,
+        "strict_percent": 88.80546075085324,
+        "pest_display_percent": 89.28
+      },
+      "parent_job_id": 151093132586,
+      "parent_job_url": "https://github.com/componenta/queue/actions/runs/49118166165/job/151093132586"
+    },
+    {
+      "name": "core (8.4)",
+      "job_id": 151098874144,
+      "url": "https://github.com/componenta/queue/actions/runs/49119993153/job/151098874144",
+      "redis": "8.4.10",
+      "raw_log_sha256": "b5dbc781f45d4d90bdaac163dffbb99878e262e316a7b34c7cb34cfede57e40c",
+      "observed_counts": {
+        "tests": 499,
+        "assertions": 5203,
+        "skipped": 0,
+        "coverage_percent": 99.1,
+        "style": {
+          "fixable": 0,
+          "files": 110
+        },
+        "phpstan_no_errors": true,
+        "generated": 1465,
+        "detected": 1301,
+        "untested": 91,
+        "uncovered": 66,
+        "timeouts": 7,
+        "strict_percent": 88.80546075085324,
+        "pest_display_percent": 89.28
+      },
+      "parent_job_id": 151093132519,
+      "parent_job_url": "https://github.com/componenta/queue/actions/runs/49118166165/job/151093132519"
+    }
+  ],
+  "aggregate_delta_from_parent": {
+    "generated": 11,
+    "detected": 10,
+    "untested": 1,
+    "uncovered": 0,
+    "timeouts": 0
+  },
+  "benchmark": {
+    "job_id": 151098874480,
+    "status": "completed",
+    "conclusion": "success",
+    "exact_checkout_seen": true,
+    "qualification": "Existing paired Redis migration benchmark passed. Decode performance measurements are a separate committed report; this job is not a new codec microbenchmark."
+  },
+  "mapping_method": {
+    "representative_profile": "core (7.4)",
+    "parent_job_id": 151093132586,
+    "current_job_id": 151098874426,
+    "all_three_profiles_same_mapping_pairs": true,
+    "exact_matches": 24,
+    "ambiguous_groups": 0,
+    "qualification": "Pest mutation IDs include the full pretty-printed changed source file. The 24 mappings are unique exact file/operator/ordered +/- payload-line correspondence candidates. Source edits can replace IDs without detecting mutations; these mappings do not assign detection credit or prove semantic equivalence.",
+    "parent_job_url": "https://github.com/componenta/queue/actions/runs/49118166165/job/151093132586",
+    "current_job_url": "https://github.com/componenta/queue/actions/runs/49119993153/job/151098874426",
+    "consistency_check": "All 24 complete changed-ID mapping objects, all current explicit records, and unmatched old/new transformed record blocks match across all three profiles after excluding header_log_line. This was a read-only comparison of saved logs; no tests or replays."
+  },
+  "unique_exact_patch_id_mappings": [
+    {
+      "parent_id": "bbf310663f460348",
+      "current_id": "23dc0c0d015ad195",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 277,
+      "current_line": 280,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "BooleanOrToBooleanAnd",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "                if ($depth !== -1 && ($depth !== 0 || $rootKey !== 'headers')) {"
+        ],
+        [
+          "+",
+          "                if ($depth !== -1 && ($depth !== 0 && $rootKey !== 'headers')) {"
+        ]
+      ]
+    },
+    {
+      "parent_id": "e0ae95e99757e732",
+      "current_id": "851b0589b064d0f8",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 285,
+      "current_line": 288,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "BooleanOrToBooleanAnd",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "            } elseif ($character === '[' || $character === ']') {"
+        ],
+        [
+          "+",
+          "            } elseif ($character === '[' && $character === ']') {"
+        ]
+      ]
+    },
+    {
+      "parent_id": "389638a581d43728",
+      "current_id": "70ac140a567e8348",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 91,
+      "current_line": 91,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "DecrementInteger",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "        $body = $bodyLength === 0 ? $envelope : substr($envelope, 0, -2) . base64_encode($message->body) . '\"}';"
+        ],
+        [
+          "+",
+          "        $body = $bodyLength === -1 ? $envelope : substr($envelope, 0, -2) . base64_encode($message->body) . '\"}';"
+        ]
+      ]
+    },
+    {
+      "parent_id": "23767ba1ab7e6f3e",
+      "current_id": "66b7eaeb0af7273c",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 51,
+      "current_line": 51,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "DecrementInteger",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "        if ($base64Groups > intdiv($wireBudget, 4)) {"
+        ],
+        [
+          "+",
+          "        if ($base64Groups > intdiv($wireBudget, 3)) {"
+        ]
+      ]
+    },
+    {
+      "parent_id": "85350954323d3e46",
+      "current_id": "a3ac1f5251889935",
+      "parent_status": "UNCOVERED",
+      "current_status": "UNCOVERED",
+      "parent_line": 24,
+      "current_line": 24,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "DecrementInteger",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "    private const int WIRE_DEPTH = 3;"
+        ],
+        [
+          "+",
+          "    private const int WIRE_DEPTH = 2;"
+        ]
+      ]
+    },
+    {
+      "parent_id": "530fe4136e54ae88",
+      "current_id": "58a7bd39ebe7de81",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 284,
+      "current_line": 287,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "FalseToTrue",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "                $keyExpected = false;"
+        ],
+        [
+          "+",
+          "                $keyExpected = true;"
+        ]
+      ]
+    },
+    {
+      "parent_id": "36f4937da428a6df",
+      "current_id": "50324804fac48add",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 228,
+      "current_line": 228,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "FalseToTrue",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "        $keyExpected = false;"
+        ],
+        [
+          "+",
+          "        $keyExpected = true;"
+        ]
+      ]
+    },
+    {
+      "parent_id": "ccc1525d30f65668",
+      "current_id": "618bc1ea0cd9eb1b",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 58,
+      "current_line": 58,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "GreaterToGreaterOrEqual",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "            if ($minimumBytes > $remaining) {"
+        ],
+        [
+          "+",
+          "            if ($minimumBytes >= $remaining) {"
+        ]
+      ]
+    },
+    {
+      "parent_id": "9586e3ea3ce5b7b4",
+      "current_id": "a60c4b6e4f882fb9",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 51,
+      "current_line": 51,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "GreaterToGreaterOrEqual",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "        if ($base64Groups > intdiv($wireBudget, 4)) {"
+        ],
+        [
+          "+",
+          "        if ($base64Groups >= intdiv($wireBudget, 4)) {"
+        ]
+      ]
+    },
+    {
+      "parent_id": "bb396c32594166b4",
+      "current_id": "dc354768002b00ee",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 155,
+      "current_line": 155,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "GreaterToGreaterOrEqual",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "        if ($headerBytes > $this->limits->maxWireBytes) {"
+        ],
+        [
+          "+",
+          "        if ($headerBytes >= $this->limits->maxWireBytes) {"
+        ]
+      ]
+    },
+    {
+      "parent_id": "7e0348392ac0f4a8",
+      "current_id": "a8a3bfa296c8413b",
+      "parent_status": "UNCOVERED",
+      "current_status": "UNCOVERED",
+      "parent_line": 24,
+      "current_line": 24,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "IncrementInteger",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "    private const int WIRE_DEPTH = 3;"
+        ],
+        [
+          "+",
+          "    private const int WIRE_DEPTH = 4;"
+        ]
+      ]
+    },
+    {
+      "parent_id": "0b16699acaa633ef",
+      "current_id": "e968ba20f4c54ffa",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 43,
+      "current_line": 43,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "InstanceOfToFalse",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "        if (!$rawHeaders instanceof Headers) {"
+        ],
+        [
+          "+",
+          "        if (!false) {"
+        ]
+      ]
+    },
+    {
+      "parent_id": "c83321a95b0c095c",
+      "current_id": "f19489994d07a8f4",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 269,
+      "current_line": 272,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "MinusEqualToPlusEqual",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "                    $headerBudget -= $keyLength;"
+        ],
+        [
+          "+",
+          "                    $headerBudget += $keyLength;"
+        ]
+      ]
+    },
+    {
+      "parent_id": "705e1169643eadbb",
+      "current_id": "4637e1002448c467",
+      "parent_status": "UNCOVERED",
+      "current_status": "UNCOVERED",
+      "parent_line": 26,
+      "current_line": 26,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "RemoveArrayItem",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "    private const array FIELDS = ['format', 'version', 'id', 'type', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ],
+        [
+          "+",
+          "    private const array FIELDS = ['format', 'id', 'type', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ]
+      ]
+    },
+    {
+      "parent_id": "6dbe9f1850ed67a0",
+      "current_id": "2628d0caba0b3220",
+      "parent_status": "UNCOVERED",
+      "current_status": "UNCOVERED",
+      "parent_line": 26,
+      "current_line": 26,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "RemoveArrayItem",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "    private const array FIELDS = ['format', 'version', 'id', 'type', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ],
+        [
+          "+",
+          "    private const array FIELDS = ['format', 'version', 'id', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ]
+      ]
+    },
+    {
+      "parent_id": "6fd550b5e61720b0",
+      "current_id": "2f3e14eba1ba5c42",
+      "parent_status": "UNCOVERED",
+      "current_status": "UNCOVERED",
+      "parent_line": 26,
+      "current_line": 26,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "RemoveArrayItem",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "    private const array FIELDS = ['format', 'version', 'id', 'type', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ],
+        [
+          "+",
+          "    private const array FIELDS = ['format', 'version', 'id', 'type', 'headers', 'bodyBase64'];"
+        ]
+      ]
+    },
+    {
+      "parent_id": "873feaebe46affff",
+      "current_id": "06d5009f30151e7b",
+      "parent_status": "UNCOVERED",
+      "current_status": "UNCOVERED",
+      "parent_line": 26,
+      "current_line": 26,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "RemoveArrayItem",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "    private const array FIELDS = ['format', 'version', 'id', 'type', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ],
+        [
+          "+",
+          "    private const array FIELDS = ['format', 'version', 'id', 'type', 'schemaVersion', 'bodyBase64'];"
+        ]
+      ]
+    },
+    {
+      "parent_id": "35dcf931204b5cfd",
+      "current_id": "012e50827ab79767",
+      "parent_status": "UNCOVERED",
+      "current_status": "UNCOVERED",
+      "parent_line": 26,
+      "current_line": 26,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "RemoveArrayItem",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "    private const array FIELDS = ['format', 'version', 'id', 'type', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ],
+        [
+          "+",
+          "    private const array FIELDS = ['format', 'version', 'id', 'type', 'schemaVersion', 'headers'];"
+        ]
+      ]
+    },
+    {
+      "parent_id": "6de52db5a7b03188",
+      "current_id": "5ddb3d5c8f5f50e5",
+      "parent_status": "UNCOVERED",
+      "current_status": "UNCOVERED",
+      "parent_line": 26,
+      "current_line": 26,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "RemoveArrayItem",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "    private const array FIELDS = ['format', 'version', 'id', 'type', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ],
+        [
+          "+",
+          "    private const array FIELDS = ['format', 'version', 'type', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ]
+      ]
+    },
+    {
+      "parent_id": "ab49a5367b21703e",
+      "current_id": "b639167da3c27dd8",
+      "parent_status": "UNCOVERED",
+      "current_status": "UNCOVERED",
+      "parent_line": 26,
+      "current_line": 26,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "RemoveArrayItem",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "    private const array FIELDS = ['format', 'version', 'id', 'type', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ],
+        [
+          "+",
+          "    private const array FIELDS = ['version', 'id', 'type', 'schemaVersion', 'headers', 'bodyBase64'];"
+        ]
+      ]
+    },
+    {
+      "parent_id": "1b04dd135e6dedca",
+      "current_id": "0ab9e983f4ec57dd",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 237,
+      "current_line": 238,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "SmallerToSmallerOrEqual",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "                for (++$offset; $offset < $length;) {"
+        ],
+        [
+          "+",
+          "                for (++$offset; $offset <= $length;) {"
+        ]
+      ]
+    },
+    {
+      "parent_id": "875a94f3b99aa840",
+      "current_id": "d60f42f64438dabf",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 270,
+      "current_line": 273,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "TrueToFalse",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "                    $headerKeys[$key] = true;"
+        ],
+        [
+          "+",
+          "                    $headerKeys[$key] = false;"
+        ]
+      ]
+    },
+    {
+      "parent_id": "8ab2772d4a38f9e7",
+      "current_id": "30d2904767c0e766",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 259,
+      "current_line": 262,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "TrueToFalse",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "                    $rootKeys[$key] = true;"
+        ],
+        [
+          "+",
+          "                    $rootKeys[$key] = false;"
+        ]
+      ]
+    },
+    {
+      "parent_id": "8e08cf783ded5e93",
+      "current_id": "e7700bd97ca8125c",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 210,
+      "current_line": 210,
+      "file": "src/Codec/JsonMessageCodec.php",
+      "operator": "TrueToFalse",
+      "ordered_exact_changed_lines": [
+        [
+          "-",
+          "        $body = base64_decode($encoded, true);"
+        ],
+        [
+          "+",
+          "        $body = base64_decode($encoded, false);"
+        ]
+      ]
+    }
+  ],
+  "transformed_native_decoder_records": [
+    {
+      "parent_id": "cb2a2702f8419144",
+      "current_id": "467c0d837af70ba3",
+      "parent_line": 250,
+      "current_line": 252,
+      "mutator": "FalseToTrue",
+      "parameter_change": "associative argument false to true",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_review_group": "codec_validated_and_final_guards",
+      "assessment": "Source-reviewed transformed native-decoder variant: the same parameter mutation now occurs inside the escaped-name branch of the ternary. This is correspondence, not a detection or formal equivalence proof."
+    },
+    {
+      "parent_id": "ca69509cf6629f97",
+      "current_id": "3d17444197fae245",
+      "parent_line": 250,
+      "current_line": 252,
+      "mutator": "DecrementInteger",
+      "parameter_change": "depth 2 to 1",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_review_group": "codec_validated_and_final_guards",
+      "assessment": "Source-reviewed transformed native-decoder variant: the same parameter mutation now occurs inside the escaped-name branch of the ternary. This is correspondence, not a detection or formal equivalence proof."
+    },
+    {
+      "parent_id": "67940878c08de44e",
+      "current_id": "5b0b42af5177c2df",
+      "parent_line": 250,
+      "current_line": 252,
+      "mutator": "IncrementInteger",
+      "parameter_change": "depth 2 to 3",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_review_group": "codec_validated_and_final_guards",
+      "assessment": "Source-reviewed transformed native-decoder variant: the same parameter mutation now occurs inside the escaped-name branch of the ternary. This is correspondence, not a detection or formal equivalence proof."
+    }
+  ],
+  "transformed_record_qualification": "These three pairs are not exact-patch matches: the decoder now sits in the escaped-name branch of a ternary. Source review identifies the same assoc/depth parameter mutation; statuses are explicitly UNTESTED on both sides. Preserve this as qualified source correspondence, not an automatic match, kill, or equivalence proof.",
+  "new_explicit_survivor": {
+    "id": "7a93df0d03e6dc11",
+    "status": "UNTESTED",
+    "file": "src/Codec/JsonMessageCodec.php",
+    "line": 237,
+    "operator": "FalseToTrue",
+    "raw_record": "   UNTESTED  src/Codec/JsonMessageCodec.php  > Line 237: FalseToTrue - ID: 7a93df0d03e6dc11\n\n               $character = $json[$offset];\n               if ($character === '\"') {\n                   $start = $offset;\n  -                $hasEscapes = false;\n  +                $hasEscapes = true;\n                   for (++$offset; $offset < $length;) {\n                       $offset += strcspn($json, \"\\\"\\\\\", $offset);\n                       if ($json[$offset] === '\"') {",
+    "source_review": "Performance-path candidate: initializer false to true forces native decoding for plain member names. No public functional difference is established by this source review; reported status remains in the denominator and no detection/performance credit is assigned."
+  },
+  "retained_open_preallocation_records": [
+    {
+      "parent_id": "bbf310663f460348",
+      "current_id": "23dc0c0d015ad195",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 277,
+      "current_line": 280
+    },
+    {
+      "parent_id": "e0ae95e99757e732",
+      "current_id": "851b0589b064d0f8",
+      "parent_status": "UNTESTED",
+      "current_status": "UNTESTED",
+      "parent_line": 285,
+      "current_line": 288
+    }
+  ],
+  "remaining_time_false_result": {
+    "id": "0c3b8609ff1f8850",
+    "explicit_status": "UNTESTED"
+  },
+  "evidence_sha256": {
+    "ci-acceptance.json": "e89fb51624356f83de65cdd4898fd30a12967b50df2968ff2a07f8d4607cd8bd",
+    "source-proof.json": "36e4466b53cebe57d3c2481f5a77725a5f64d2ceeb16647b1ab73ee3aefc3935",
+    "mutation-comparison.json": "abfac7085a86a2f539c37211e09a040e903efdd6969640776cf9bcdaa17c21b1",
+    "codec-record-review.json": "e93928068952ac0ae7228aa9527b2f72e0034593705e1163ad2da65457f14fe0",
+    "reporter-source-proof.json": "3ca4ea85db91b3b72f05ea8ee0c6db8851e76392500a64a40a8be0fe6542dcf7",
+    "run.json": "7923872fcc9696842cbefae16c8bf4ea63ff4afb1477ee6d1977f1d7e71cae92",
+    "jobs.json": "dd15962ae5cc18df8736cf9017fc895f9289c18c867111f716faef9323a365c1",
+    "transfer-identities.json": "76f0acef0ce9b6ca653105b459e56acddaeefc8bea1d7c5f4d809e966348aa3d"
+  },
+  "limits": [
+    "The generated denominator changed from 1454 to 1465; all reported mutation totals come from the current run.",
+    "Full raw logs remain in the diagnostic bundle and are not duplicated by this projection.",
+    "The hasEscapes initializer record remains explicitly UNTESTED in the denominator; no identity/call-count/timing assertion, exclusion, replay or manual credit was introduced.",
+    "Suite stages overlap and are not summed as unique tests. Benchmark pass is the existing Redis migration job, not a new codec microbenchmark.",
+    "Historical 92-record review inventory and historical 91-entry inventory remain separate from this current 91-UNTESTED result."
+  ],
+  "mutation_environment": {
+    "checkout_path": "/home/runner/work/queue/queue",
+    "packages": {
+      "pestphp/pest": "v4.7.8",
+      "pestphp/pest-plugin-mutate": "v4.0.1",
+      "nikic/php-parser": "v5.10.0",
+      "symfony/process": "v8.2.1"
+    }
+  }
+}

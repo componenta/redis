@@ -1253,3 +1253,163 @@ passed all five jobs in
 mutations with 20 uncovered and zero untested/timeouts. Rate Limiter Redis was
 not changed or newly retested in this slice. All migrations remain on their
 unification branches; no main merge or release occurred.
+
+## Queue native time boundaries and plain-member decoding — 2026-12-13
+
+Queue revision
+[`8d3e47107d9eb47199419914ed79d1c7cf51edc8`](https://github.com/componenta/queue/commit/8d3e47107d9eb47199419914ed79d1c7cf51edc8)
+adds eight public-contract cases: two Redis receiver clock-failure cases and
+six native-date cases with sentinel and ordinary epoch controls. Production
+source, dependency pins, workflows and thresholds were unchanged in that
+revision. The suite grew from 491 cases / 5,134 assertions to 499 / 5,203.
+
+The Redis cases cover a clock failure after completed idle polling and after
+a successful positive sleep. If the receiver reads the failed clock, the
+original error must reach its caller; an allowed early idle return is also
+accepted. The same receiver must subsequently deliver and acknowledge a real
+message and honor its closed state. The fixtures keep the first receive idle
+and do not prescribe polling counts, precise sleep durations or Queue object identity.
+Clock and executor doubles remain external boundaries; the receiver, codec,
+delivery, manual clock and manual sleeper are real owned implementations.
+
+The native date cases use genuine DateTimeImmutable inputs on 64-bit PHP.
+PHP 8.5.13 timelib's internal unset-year sentinel also denotes a reachable
+calendar year. Reconstructing its timestamp through the existing U.u parser
+can therefore change the seconds while retaining microseconds. The current
+Queue guard already rejects that loss; this work adds regression evidence,
+not a historical production RED or a newly fixed parser defect. Publication,
+retry and renewal must either retain the exact requested instant or reject
+atomically, preserving identifier availability, delivery authority and the old
+lease respectively. Every successful path checks the public boundary before
+and at eligibility/expiry, plus real payload and delivery behavior. Ordinary
+epoch controls must succeed, so rejecting every tested duration cannot satisfy
+the suite. A future exact implementation remains permitted. The native fixture
+is conditional on 64-bit PHP; the accepted local and CI runs had no skipped cases.
+
+Exact test-only [CI 49118166165](https://github.com/componenta/queue/actions/runs/49118166165)
+passed all four jobs on attempt one. Each Redis 6.2.24, 7.4.12 and 8.4.10
+profile reported 499 / 5,203, 99.1% line coverage, PHPStan MAX without errors
+and zero style changes in 109 files. Mutation detection rose from 1,289 to
+1,291 of the same 1,454 generated mutations: 88.7895461% strict, with 90
+UNTESTED, 66 UNCOVERED and seven timeouts. No timeout or review disposition
+adds manual detection credit.
+
+Exactly the two timestamp-loss variants a432e8df49377ba4 and 548775c3ea9f8ce5
+left the complete UNTESTED sets in all three profiles, with the UNCOVERED sets
+and generated source unchanged. The stock compact formatter prints no
+individual TESTED or TIMEOUT IDs. Their inferred detection is therefore
+qualified by the reconciled counts, unchanged-source comparison, slowest-profile
+and reporter/timeout source evidence under ordinary nondecreasing wall-clock
+progression; it is not a directly printed per-ID TESTED result or an
+assertion-level failure trace. The native false-result
+variant 0c3b8609ff1f8850 remains explicitly UNTESTED. The historical inventory
+retains all 92 original records and raw patches. Its follow-up review has
+13 open entries: ten timing, one native false-result and two early JSON
+materialization variants. These dispositions are not the official UNTESTED
+total and do not claim formal equivalence for the other records.
+
+The separate optimization
+[`b9fcc767839ca35075a28cace9126d86871d1eaa`](https://github.com/componenta/queue/commit/b9fcc767839ca35075a28cace9126d86871d1eaa)
+changes only the private JsonMessageCodec member-name scan in production.
+After whole-document JSON validation, an unescaped name is copied directly;
+a name containing an escape still uses the native JSON decoder. Escape state
+is reset for every scanned string. Root/header duplicate detection, decoded
+header budgets, object/array validation and deferred payload materialization
+retain their existing paths. Public contracts, Redis transport behavior,
+encoding, dependencies and workflow gates are unchanged.
+
+A read-only integration review also compared Queue b9fcc767, Lock Redis
+a4e0f0ae and Rate Limiter Redis fec0a4e0. All three require componenta/redis
+^1.0 and declare only their own Composer namespaces. None duplicates a
+production FQCN owned by the shared Redis component. All fifteen Redis
+checkout pins across their workflows remain at 5b6419b56e24c0f20a1b9b9a358cb052ba431882,
+whose production source tree equals the current central Redis source tree.
+The Queue commit changes no adapter source, Redis resource, dependency
+manifest or workflow; this is static integration evidence, not a new execution
+of the unchanged Lock or Rate Limiter suites.
+
+The existing codec suite passed 86 cases / 849 assertions both before and
+after the candidate. Final local acceptance passed 499 / 5,203 against owned
+loopback Redis 7.4.2, PHPStan MAX and coding style in all 110 files. No new
+codec test fixes private implementation choices or promises an allocation
+count. The two preallocation review entries remain open.
+
+The [benchmark method and executable harness](https://github.com/componenta/queue/blob/b9fcc767839ca35075a28cace9126d86871d1eaa/benchmarks/codec-member-decode.md)
+and [both complete timing projections](https://github.com/componenta/queue/blob/b9fcc767839ca35075a28cace9126d86871d1eaa/docs/evidence/codec-member-decode-comparison-2026-12-13.json)
+are published with the candidate. Each series has nine alternating pairs per
+profile, 72 fresh PHP processes and 216 measured batches. The second series
+uses the final publishable harness after a required closure-use formatting
+correction; the first series is retained. The change did not alter fixtures,
+protocol, source-loading mechanism, public-value oracles or codec source bytes.
+The final series selected the published production path instead of the scratch
+candidate path, with the same verified codec content.
+Independent review recomputed every pair and batch from both series.
+
+| Warm decode profile | Final median paired candidate/baseline | Faster candidate pairs |
+| --- | --- | --- |
+| 256-byte body, three plain headers | 0.929820 | 6/9 |
+| 256-byte body, escaped root/header member names, three headers | 0.987924 | 6/9 |
+| 256-byte body, 32 plain headers | 0.884683 | 9/9 |
+| 65,536-byte body, three plain headers | 0.969011 | 5/9 |
+
+The strongest consistent local result is the 32-header plain profile: all
+nine pairs were faster in both series. The small three-header plain profile
+has a favorable median with contrary individual pairs. The escaped and large
+profiles do not establish a stable improvement. The final large-profile
+paired range is 0.737438–1.204370, and its separate process medians have a
+ratio of 1.024658; that different statistic is not substituted for the paired
+median. These are PHP 8.5.13 CLI warm-decode observations with OPcache CLI,
+JIT and coverage disabled. They do not measure memory, cold startup, Redis
+operation latency or network effects, and are not confidence intervals or a
+general proof of JSON parser equivalence. There was no speed acceptance threshold.
+
+PHP Pro, Pest Testing, the five verified original TDD files and Design Software
+Interfaces guided the changes. Existing-correct behavior and optimization use
+honest GREEN baselines; no historical RED, unavailable external review
+certification, mutation replay, workflow rerun or weakened gate is claimed.
+
+Exact optimization [CI 49119993153](https://github.com/componenta/queue/actions/runs/49119993153)
+passed all four jobs on attempt one at b9fcc767. Each Redis 6.2.24, 7.4.12
+and 8.4.10 profile on PHP 8.5.13 passed 499 cases / 5,203 assertions with
+no failures, skips, risky cases or TODOs, 99.1% line coverage, PHPStan MAX
+without errors and zero style changes in 110 files. The unchanged normal
+migration benchmark job also passed; it is separate from the decode comparison.
+
+| Exact optimization CI, each Redis profile | Result |
+| --- | --- |
+| Generated / detected mutations | 1,465 / 1,301 |
+| UNTESTED / UNCOVERED / timeouts | 91 / 66 / 7 |
+| Strict detection, excluding timeouts | 88.8054608% |
+| Pest displayed score, including timeouts | 89.28% |
+| Further detections needed for strict 90% at this denominator | 18 |
+
+Relative to the test-only parent, the changed source generates eleven further
+mutations: the aggregate detected count increases by ten and UNTESTED by one.
+The newly printed FalseToTrue variant 7a93df0d03e6dc11 at codec line 237
+initializes hasEscapes to true and therefore keeps every member name on the
+native JSON-decoder path. It remains UNTESTED in all three profiles, in the
+full denominator, without an identity/call-count test, exclusion or manual
+credit. The correctness suite does not promise use of the faster private path.
+
+Pest IDs include the modified source file, so codec IDs change even where a
+mutated behavior predates this optimization. Disappearing old codec IDs are
+not treated as newly detected mutations. Exact matches use unique changed-line
+signatures. The three previous native-decoder associative/depth variants now
+occur inside a ternary and have separately qualified source correspondences.
+The exact candidate's official counts above stand independently of the
+historical 92-record review inventory. No mutation replay or rerun was used.
+
+The [exact CI and mutation-ID checkpoint](evidence/queue-codec-ci-2026-12-13.json)
+preserves the current run/source identities, per-profile results, changed-ID
+correspondences, the new explicit survivor and the two still-open preallocation
+records. The retained original review inventory is not silently rewritten to
+substitute this changed source or its denominator.
+
+This central follow-up changes documentation only. Redis production source
+remains at tree f73c35de7dea94c59f33ce41cb261e9bafa80f7c. Its preceding exact
+revision 692fe17c0d59f6a687bd6ceba2ec18c966967f70 passed all five jobs in
+[CI 49113906906](https://github.com/componenta/redis/actions/runs/49113906906):
+314 cases / 1,919 assertions, 95.2% line coverage and 1,452/1,472 detected
+mutations, with 20 uncovered and zero untested/timeouts. Lock Redis and Rate
+Limiter Redis were not changed or newly retested in this slice. All migrations
+remain on their unification branches; no main merge or release occurred.
