@@ -993,3 +993,109 @@ and 1,452/1,472 detected mutations (98.64% strict), with 20 uncovered and zero
 untested/timeouts. Lock Redis was not changed or newly retested in this slice.
 Queue's strict 90% mutation target remains open as recorded above. Consumer
 changes remain on their unification branches; no main merge or release occurred.
+
+## Queue input ownership and live pagination — 2026-12-13
+
+Queue revision
+[`c7473c5bc059a83b6fedd09d2883d0b17ece3f9e`](https://github.com/componenta/queue/commit/c7473c5bc059a83b6fedd09d2883d0b17ece3f9e)
+adds four characterization cases through existing public boundaries. Production
+source stays at tree `1c97d8bf258ffcc7fda8b938f15b6107c3054396`; dependencies,
+workflow, thresholds and persisted formats are unchanged.
+
+Three dataset rows verify the input side of DeliveryMetadata::receivedAt,
+LeaseSnapshot::expiresAt and FailureSummary::failedAt. The caller constructs
+a real value, reinitializes the original native DateTimeImmutable to a different
+date/timezone, and reads the retained public snapshot. The expected instant,
+microseconds, offset and timezone are an independent literal. There is no
+object-identity or private-state assertion. The previous subclass-property and
+outgoing-date tests did not establish this input-alias boundary.
+
+The fourth case exercises live Pending failure pages in InMemoryQueue. After
+the first page returns A from failures A,B,C,D, the caller discards the returned
+A and unreturned B, confirms their new statuses through find(), and continues
+with the original opaque cursor. The result must be C,D in stable storage
+order. Failure IDs come from public summaries and are passed unchanged; cursor
+contents are not parsed. The final test does not require null immediately after
+a full final page: independent review removed that draft assertion because
+exact lookahead/exhaustion is not part of the specified live keyset guarantee.
+
+This changes status/filter membership, not physical history retention.
+RedisQueue has publisher/receiver capabilities and a failed stream but does
+not expose FailedMessageStoreInterface. The new page case is therefore an
+InMemory contract check, not a Redis or PostgreSQL failure-store runtime claim.
+
+Both scenarios were GREEN on the existing implementation. Separate source-copy
+controls established sensitivity with the final test bytes: retaining incoming
+date objects let the 27 old value cases pass but failed all three new rows;
+requiring the cursor anchor to retain its old filter status let two previous
+pagination cases pass but failed the new C,D result. Actual production files
+were never replaced for these controls. They are not historical production RED
+or generated mutation detections.
+
+| Final local evidence | Result |
+| --- | --- |
+| Date-value contract file | 30 passed / 121 assertions |
+| InMemory integration file | 42 passed / 187 assertions |
+| Complete composer check | 491 passed / 5,134 assertions; no skips |
+| PHPStan MAX / coding style | No errors; zero changes in 108 files |
+
+The 102 source/test/manifest/XML hashes stayed unchanged during acceptance on
+PHP 8.5.13 and owned loopback Redis 7.4.2. The
+[Queue verification record](https://github.com/componenta/queue/blob/c7473c5bc059a83b6fedd09d2883d0b17ece3f9e/docs/verification.md#input-dates-and-live-failure-page-continuation--2026-12-13)
+contains baseline/draft/final counts, hashes, public oracles and control limits.
+
+The new
+[dated survivor inventory](https://github.com/componenta/queue/blob/c7473c5bc059a83b6fedd09d2883d0b17ece3f9e/docs/evidence/redis-integration-mutations-2026-12-13.json)
+preserves all 92 UNTESTED records and exact shown patches from the preceding
+`0b0de047` run. Read-only review found no further justified public test candidate
+beyond the two selected scenarios. Seventeen entries remain open: ten timing,
+three native date-reconstruction, two backoff numeric-cast and two early JSON
+materialization variants. Fifty were not promoted after source/contract review,
+24 retain previous dispositions without new execution, and one changes only
+immutable-header allocation. These are review dispositions, not detection or
+formal equivalence results. The historical 91-entry inventory is retained for
+its own revision; no source is excluded and no timeout receives manual credit.
+
+PHP Pro, Pest Testing, the five verified original TDD files and Design Software
+Interfaces guided the work. Independent ordinary reviews accepted the final
+date oracle, narrowed pagination oracle, control evidence and dated inventory.
+The exact Queue revision passed all four jobs on its first attempt in
+[CI 49108794010](https://github.com/componenta/queue/actions/runs/49108794010).
+The PHP 8.5.13 jobs used Redis 6.2.24, 7.4.12 and 8.4.10. Each profile passed
+the complete check, public example, coverage and mutation workflow steps:
+
+| Complete Queue CI, each Redis profile | Result |
+| --- | --- |
+| Suite | 491 passed / 5,134 assertions; no failures, skips, risky cases or TODOs |
+| Line coverage | 99.0% |
+| PHPStan MAX / coding style | No errors; zero changes in 108 files |
+| Generated / detected mutations | 1,454 / 1,289 |
+| UNTESTED / UNCOVERED / timeouts | 92 / 66 / 7 |
+| Strict detection, excluding timeouts | 88.6519945% |
+| Pest displayed score, including timeouts | 89.13% |
+
+The repeated suite stages overlap and are not added as unique tests. Compared
+with the parent `0b0de047` run, all 92 UNTESTED and all 66 UNCOVERED records
+match in every profile: IDs, paths, lines, operators and shown patch/context,
+after removing timestamp/ANSI presentation and trailing display whitespace.
+The previous raw logs were independently reparsed and matched their saved
+registry before this comparison. There are no added, removed or changed
+records. The new state cases therefore strengthen public regression coverage
+without raising the generated mutation score. Reaching strict 90% still needs
+20 additional detections at this denominator; controls and review dispositions
+add no detection credit.
+
+The existing paired migration benchmark job also passed. It does not isolate a
+performance effect of these test additions. No rerun or extra local test gate
+was used for this CI acceptance. Both consumer fixture pins were present in
+all three core logs: Redis `5b6419b56e24c0f20a1b9b9a358cb052ba431882` and
+Clock `3b99b84b23201e592960ef852da3a824b3e8703f`.
+
+This central change is documentation only. Redis production source remains
+at tree `f73c35de7dea94c59f33ce41cb261e9bafa80f7c`. Its preceding revision
+`dcce85f29e893e4ec9ca7aca1aa3cbd9d044d1ea` passed all five jobs in
+[CI 49105282475](https://github.com/componenta/redis/actions/runs/49105282475):
+314 cases / 1,919 assertions, 95.2% line coverage and 1,452/1,472 detected
+mutations, with 20 uncovered and zero untested/timeouts. Rate Limiter Redis
+and Lock Redis were not changed or newly retested in this slice. All migrations
+remain on their unification branches; no main merge or release occurred.
