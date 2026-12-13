@@ -1413,3 +1413,144 @@ revision 692fe17c0d59f6a687bd6ceba2ec18c966967f70 passed all five jobs in
 mutations, with 20 uncovered and zero untested/timeouts. Lock Redis and Rate
 Limiter Redis were not changed or newly retested in this slice. All migrations
 remain on their unification branches; no main merge or release occurred.
+
+## Retry recovery and validated batch reuse — 2026-12-13
+
+Queue revision
+[`4123cb989e02c46c9c0b76af87b7f085d301c334`](https://github.com/componenta/queue/commit/4123cb989e02c46c9c0b76af87b7f085d301c334)
+adds two real-Redis recovery cases without changing production source. When
+Redis accepts retry(0) but its response is lost at the external executor
+boundary, the caller receives Indeterminate, the original receiver is closed,
+and a new receiver can obtain and acknowledge the successor. This is a
+controlled response-loss fixture after a real completed command, not a physical
+network-failure reproduction or a global exactly-once guarantee.
+
+When a wrong-type delayed destination refuses ZADD, the outcome is NotApplied.
+Removing that fixture obstruction lets the same original delivery retry
+successfully. Both cases check the original raw body and headers, retryCount=1,
+deliveryCount=2, successor acknowledgement and a following idle poll. They
+exercise public recovery behavior without a private call sequence, diagnostic
+wording or object-identity requirement. Both were GREEN against the existing
+implementation; no historical RED or production fix is claimed.
+
+Local acceptance passed 501 cases / 5,226 assertions, PHPStan MAX, strict
+Composer validation and zero style changes in 110 files. Exact
+[CI 49129384212](https://github.com/componenta/queue/actions/runs/49129384212)
+passed all four jobs on attempt one at 4123cb989. Each Redis 6.2.24, 7.4.12
+and 8.4.10 profile on PHP 8.5.13 passed 501 / 5,226 with no skipped cases,
+99.1% line coverage, PHPStan MAX without errors and zero style changes in
+110 files. The unchanged migration benchmark job also passed.
+
+Mutation counts remain 1,301 detected / 1,465 generated, with 91 UNTESTED,
+66 UNCOVERED and seven timeouts: 88.8054608% strict, eighteen further
+detections needed for strict 90% at this denominator. All 157 explicit
+UNTESTED/UNCOVERED records match the parent in each profile, including IDs,
+operators, source locations and patches; only their log positions differ.
+The new recovery evidence therefore earns no new mutation-detection credit.
+Queue source remains at tree fd316a894bd64759fa3aea33f9257d96dd9aaa3d.
+
+Read-only review of the 66 UNCOVERED entries found declarations: constants,
+flags, property defaults and interface argument defaults. This inventory does
+not establish 66 missing executable behavior branches. All variants remain in
+the official denominator. The ten open timing entries
+still have no justified public oracle for a minimum wait, fixed cadence or
+clock-provider call count. The historical review retains thirteen open entries:
+ten timing, one native false-result and two early JSON materialization records.
+No formal equivalence, exclusion, timeout or manual detection credit is added.
+
+Rate Limiter Redis revision
+[`bf79d1d88b6b575f17738d1fa2004fefa1e0c7d1`](https://github.com/componenta/rate-limiter-redis/commit/bf79d1d88b6b575f17738d1fa2004fefa1e0c7d1)
+removes the repeated array_unique traversal inside Engine::run. Scalar public
+operations supply one charge; the only public multi-input method accepts a
+final readonly RateLimitBatch, which already rejects repeated canonical bucket
+digests. Its native restoration validates inputs through the same constructor.
+Charge and bucket key values are also final readonly with validated restoration,
+and the immutable RedisKeyspace adds one fixed prefix to every digest.
+
+The reviewed RateLimitBatch, RateLimitCharge, BucketKey and atomic backend
+interface are byte-identical in the core's stable v1.0.0 Git object
+29ba06fe1f2d8d50e9bb3113306c61e691f5c4df, CI pin
+1b0b0d43d8ce6b425286fc86b0d0beac0da2505d and installed runtime. The invariant
+therefore holds at the existing ^1.0 dependency floor. Internal raw-array engine
+methods are not the supported consumer API. Other input/reply validation,
+public signatures, Lua, persisted formats, dependencies and workflow gates are
+unchanged. The new adapter source tree is
+112dd9e19eb66c4f03d092b439f192eed72806dc.
+
+Existing unit and real Predis/socket integration passed 196 cases / 13,447
+assertions before and after the isolated candidate. Final local acceptance
+passed 369 cases / 28,396 assertions, PHPStan and strict Composer validation;
+the separate non-atomic Predis/socket profile passed two / eighteen. The 56
+skipped default-suite case names match the preceding accepted environment:
+33 Redis 8.4, ten TLS, five cluster/failover, four administrative opt-ins,
+two replication/admin, one two-phase AOF restart and one unavailable POSIX
+signal capability. These are not counted as passes. Tracked inputs stayed
+stable during verification. The optimization has a GREEN baseline, not a
+fabricated behavior regression.
+
+The published [benchmark method and executable harness](https://github.com/componenta/rate-limiter-redis/blob/bf79d1d88b6b575f17738d1fa2004fefa1e0c7d1/benchmarks/consume-many.md)
+and [complete timing projection](https://github.com/componenta/rate-limiter-redis/blob/bf79d1d88b6b575f17738d1fa2004fefa1e0c7d1/docs/evidence/consume-many-comparison-2026-12-13.json)
+retain one fixed-protocol series: nine alternating pairs in each of three
+profiles, 54 fresh PHP processes and 162 timed batches. The real public
+consumeMany denial path uses prepared valid fixed-window batches; only the
+external executor is a bounded response fixture. Independent request and public
+result oracles run outside the timers. There is no Redis I/O in this benchmark.
+
+| Distinct buckets | Median paired candidate/baseline | Full paired range | Candidate faster |
+| --- | --- | --- | --- |
+| 1 | 0.971031 | 0.796964–1.122248 | 5/9 |
+| 16 | 0.972160 | 0.914451–1.227886 | 6/9 |
+| 128 | 0.897595 | 0.760848–1.043773 | 7/9 |
+
+The observed 128-bucket paired median is about 10.2% lower elapsed time, with
+two contrary pairs. The small profiles do not establish a stable improvement.
+For one bucket the separate process medians have the opposite ordering; those
+medians are a different statistic and are not substituted for the paired ratio.
+These are warm PHP 8.5.13 CLI observations with CLI OPcache, JIT and coverage
+disabled. Scheduling, scaling and temperature were not controlled. No memory,
+cold-start, Redis/network latency, production throughput or confidence-interval
+claim follows. There was no speed threshold or rerun to improve the result.
+Independent review recomputed all process/sample/pair values and verified the
+published production/harness bytes against the measured files.
+
+Exact Rate Limiter Redis [CI 49130663639](https://github.com/componenta/rate-limiter-redis/actions/runs/49130663639)
+passed all twenty jobs on attempt one at bf79d1d88. The separate normal
+[paired migration benchmark 49130663621](https://github.com/componenta/rate-limiter-redis/actions/runs/49130663621)
+also passed on attempt one: twenty-one successful jobs across two workflows.
+All twelve integration combinations of PHP 8.4/8.5, Redis 7.0/7.4/8.4 and
+stable/unified core fixtures passed. Ordinary Predis interoperability ran in all
+twelve; atomic Predis interoperability ran in the four Redis 8.4 combinations,
+with the other eight steps skipped by their existing conditions. TLS, cluster,
+cluster failover, replication and both AOF persistence profiles also passed.
+
+| Exact Rate Limiter Redis CI | Observed result |
+| --- | --- |
+| Quality suite | 406 passed / 37,901 assertions; 19 environment skips |
+| TLS suite | 416 passed / 38,034 assertions; nine environment skips |
+| Line coverage in quality and TLS profiles | 99.6% |
+| Generated / detected PHP mutations | 723 / 723 |
+| PHP UNTESTED / UNCOVERED / timeouts | 0 / 0 / 0 |
+| Strict PHP mutation score | 100% |
+
+The preceding source generated and detected 726 mutations. Removing the
+redundant guard reduces both counts by three; this is a changed mutation
+population, not three new detections or an improved test score. Engine IDs
+are source-dependent, so their disappearance is not credited as detection.
+The Lua diagnostics and unchanged migration benchmark remain separate from
+the PHP mutation score and the consumeMany timing comparison above. Suite
+stages and integration profiles overlap; their totals are not added as unique
+test cases. The new source is accepted by its own normal CI results.
+
+PHP Pro, Pest Testing, the verified original TDD snapshot and Design Software
+Interfaces guided the contract and test reviews. Ordinary independent reviews
+do not imply certification by an unavailable external review skill. No local
+mutation replay, workflow rerun, exclusion or weakened acceptance gate was used.
+
+This central follow-up changes documentation only. Redis production source
+remains at tree f73c35de7dea94c59f33ce41cb261e9bafa80f7c, identical to the
+consumer pin. The preceding exact central revision 4f0c9395 passed all five
+jobs in [CI 49121003008](https://github.com/componenta/redis/actions/runs/49121003008):
+314 cases / 1,919 assertions, 95.2% line coverage and 1,452/1,472 detected
+mutations, with 20 uncovered and zero untested/timeouts. Lock Redis was not
+changed or newly retested in this slice. Work remains on the existing
+unification branches; no main merge or release occurred.
