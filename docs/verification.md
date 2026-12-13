@@ -827,3 +827,169 @@ Strict 90% remains an open Queue gate. At the new denominator it requires
 1,309 detections, twenty more than observed. The parent revision's nine-case
 gap belongs to its older source scope. No timeout credit, survivor exclusion,
 runner modification or score-threshold change was used.
+
+### Queue: active delivery after a failed close
+
+Test-only revision
+[`0b0de047d07d1e3f545dd52065716d7923944d7b`](https://github.com/componenta/queue/commit/0b0de047d07d1e3f545dd52065716d7923944d7b)
+adds two cases through the real RedisQueue, Receiver and Delivery lifecycle.
+Only the external Redis executor is doubled. When the first receiver close
+fails during consumer cleanup, its previously active delivery must already
+reject acknowledgement, retry and failure, and the receiver must reject a new
+receive. These checks occur before a repeated close. The observed request list
+must stay unchanged during those rejected operations and the repeated close.
+
+The two external outcomes preserve the expected public exception, operation
+outcome and direct original cause: proven nonexecution remains NotApplied;
+an uncertain cleanup remains Indeterminate. Production already satisfied the
+contract. The tests passed from their first execution, so this is honest
+characterization of an uncovered lifecycle combination, not a production
+RED/GREEN repair.
+
+An isolated source-copy control moved delivery revocation behind the fallible
+cleanup while retaining the other close-state transitions. Four preceding
+idle-failure and active-success cases still passed (24 assertions), while the
+two new cases failed at their first acknowledgement assertion. The original
+source passed both with the same test bytes (18 assertions). This establishes
+the new oracle's sensitivity to that ordering fault. It does not separately
+prove sensitivity of the later retry/fail assertions or count as a generated
+Pest mutation. Tracked production source was not edited for the control.
+
+Local acceptance passed **487 tests / 5,121 assertions**, no skips, PHPStan
+MAX, coding style, strict Composer validation and the basic example. The exact
+revision then passed all four jobs in
+[CI 49103369121](https://github.com/componenta/queue/actions/runs/49103369121),
+attempt 1. Redis 6.2.24, 7.4.12 and 8.4.10 each passed the same complete suite,
+PHPStan MAX, style and **99.0% PHP line coverage** under PHP 8.5.13. The existing
+paired migration benchmark passed; no new latency gain is inferred from it.
+
+Production `src` tree remains
+`1c97d8bf258ffcc7fda8b938f15b6107c3054396` in both parent and candidate. The
+Redis and Clock pins are unchanged. The full mutation result also remains
+**1,289 detected / 1,454 generated = 88.65% strict**, with 92 untested,
+66 uncovered and seven timeouts. All 92 UNTESTED and 66 UNCOVERED IDs, shown
+changes and contexts match the preceding revision in each of the three raw
+core logs; none was added or removed. Pest displays 89.13% because it includes
+timeouts. No manual detection credit is applied to the isolated control.
+Strict 90% still requires twenty additional detections at this denominator.
+
+The consumer
+[verification record](https://github.com/componenta/queue/blob/0b0de047d07d1e3f545dd52065716d7923944d7b/docs/verification.md#active-delivery-cleanup-failures--2026-12-13)
+records the public seam, source/test hashes and sensitivity limits. Independent
+ordinary reviews covered the final test and the isolated fault. The five
+bundled original TDD files were reverified against their locked snapshot.
+
+### Rate Limiter Redis: bounded reuse of the packaged script
+
+Revision
+[`fec0a4e08394a239a1753eea01380e894902c0c0`](https://github.com/componenta/rate-limiter-redis/commit/fec0a4e08394a239a1753eea01380e894902c0c0)
+removes repeated loading and allocation of the same packaged Lua script when
+several backends are constructed within one PHP execution. Engine retains one
+successfully loaded final readonly RedisScript, containing only a source string
+and a boolean. Executors, keyspaces, options and mutable quota state remain
+separate. Keyspace validation runs before cache access; the general source
+loader stays uncached. Production changes are limited to the local static
+declaration and cached assignment. Lua, public signatures, wire format, policy
+semantics, Composer requirements and the shared Redis/core CI pins are unchanged.
+
+The cache lives until the PHP userland state ends. Ordinary PHP requests do not
+share it; long-lived workers must restart after a package update to load new
+packaged bytes. Replacing the Lua file after a successful load no longer changes
+the script used by later backend constructors in that same execution. This
+lifecycle boundary is documented in the consumer README. A failed initial load
+does not assign the static value; that retryability conclusion is source review,
+not an additional runtime experiment against the packaged file.
+
+The existing local gates were identical before and after the edit: 212 focused
+unit/migration cases / 13,475 assertions; 369 default-suite passes / 28,396
+assertions and the same 56 environment skips; two ordinary Predis interoperability
+cases / 18 assertions. PHPStan MAX, strict Composer validation and installed
+platform checks passed. Local Redis 7.4.2 does not cover the separate Redis 8.4
+atomic, TLS or topology gates. Installed shared Redis matched all 20 source
+files at `5b6419b56e24c0f20a1b9b9a358cb052ba431882`; the unified core matched
+all 36 source files and both imported fixtures at
+`1b0b0d43d8ce6b425286fc86b0d0beac0da2505d`. This is a GREEN baseline,
+behavior-preserving refactor and GREEN verification, with no fabricated RED.
+
+A portable paired benchmark runs complete old and new source trees using the
+same dependency environment. Its final version rejects preloaded adapter
+symbols and missing source-map entries. Independent controls reproduced the
+first prototype's fallback when Engine.php was missing, then verified rejection
+of that case. Both measured source trees were complete and differed only in
+Engine; the harness is not a general validator of arbitrary PHP declarations.
+The final published harness was then run once for nine alternating pairs of
+5,000 constructions per batch.
+
+| Repeated construction with public defaults | Parent median batch mean, ns | Candidate median batch mean, ns |
+| --- | ---: | ---: |
+| RedisBackend | 2941.9300 | 564.1454 |
+| RedisAtomicBackend | 2988.8322 | 566.4110 |
+
+Runtime is PHP 8.5.13 CLI with CLI OPcache, JIT and coverage disabled. Class
+definitions load before timing; the loop includes replacing and releasing the
+preceding object. These are medians of batch means, not individual latency
+percentiles. First-construction medians were 113,940 and 117,686 ns, so initial
+construction did not improve. OS file cache was not flushed. Eight separate
+public inspect controls preserved source bytes, flags, request contexts and
+literal quota snapshots without Redis I/O.
+
+Including retained warmup allocations, 512 simultaneously held backends used
+increments of 14,828,072 versus 136,208 bytes under memory_get_usage(false).
+One live backend used 29,632 versus 30,040 bytes, so it has no memory saving in
+this fixture. The cached script leaves about 29 KB of additional fixed retention
+after backend objects are released. Prepared input contexts are outside these
+increments; these values are PHP allocations rather than RSS. There is no
+consume, Redis/network, FPM request, production throughput or leak-freedom claim.
+
+The consumer
+[verification record](https://github.com/componenta/rate-limiter-redis/blob/fec0a4e08394a239a1753eea01380e894902c0c0/docs/core-unification.md#reuse-of-the-packaged-script--2026-12-13)
+contains the full before/after profile, source identities, all four timing
+profiles, memory samples, reproduction command and limits. Independent ordinary
+reviews checked immutable ownership, existing public behavior coverage, source
+selection controls and final benchmark arithmetic. PHP Pro, Pest Testing, the
+verified original TDD snapshot and Design Software Interfaces guided this work.
+
+Published [CI 49104712462](https://github.com/componenta/rate-limiter-redis/actions/runs/49104712462)
+passed **20/20 jobs**, attempt 1, on that exact revision. All twelve PHP
+8.4/8.5, Redis 7.0/7.4/8.4 and stable/unified-core combinations passed. Ordinary
+Predis interoperability passed two cases / 18 assertions in all twelve jobs;
+atomic interoperability passed two cases / 26 assertions in all four Redis 8.4
+jobs. The atomic steps are explicitly skipped on older Redis versions.
+Real cluster/resharding, primary failover, replication, both AOF persistence
+profiles, TLS and static analysis passed as well.
+
+| Complete adapter PHP gate | Published result |
+| --- | --- |
+| Quality suite | 406 passed / 37,902 assertions; 19 environment skips |
+| TLS coverage suite | 416 passed / 38,026 assertions; nine environment skips |
+| PHP line coverage | 99.3% |
+| Mutation baseline suite | 412 passed / 37,967 assertions; 13 environment skips |
+| Strict PHP mutation | 726/726 detected, 100%; zero untested, uncovered or timeout entries |
+
+The parent generated and detected 725 mutations; the changed source generates
+and detects 726. This is a changed program scope, not a new-test detection on
+identical source. Shared Redis/core dependencies and Lua are outside this PHP
+mutation/line-coverage scope. The existing suite also contains direct internal
+ScriptSource and CounterClockPhase checks, so the complete mutation result is
+not presented as evidence exclusively through public interfaces. No exclusions,
+timeout credit, weakened thresholds or runner changes were used.
+
+The existing stress job completed 480,000 operations across eight workers and
+30 rounds with its quota invariants passing. Its one-run throughput and
+allocated-memory observations are not a production speed or leak guarantee.
+The separate existing
+[paired migration benchmark](https://github.com/componenta/rate-limiter-redis/actions/runs/49104712576)
+also passed. That workflow compares its historical migration baseline, rather
+than isolating this constructor edit, and is not new evidence of an operation
+latency improvement from the script cache. No CI rerun was used for acceptance.
+
+This central follow-up changes documentation only. Redis production source
+still has tree `f73c35de7dea94c59f33ce41cb261e9bafa80f7c`, identical to the
+consumer pin `5b6419b56e24c0f20a1b9b9a358cb052ba431882`. Its preceding exact
+revision `ac7e55213165d2a1be83318c45cf7b831d3118aa` passed all five jobs in
+[CI 49100866984](https://github.com/componenta/redis/actions/runs/49100866984):
+314 cases / 1,919 assertions in the complete quality suite, 95.2% line coverage
+and 1,452/1,472 detected mutations (98.64% strict), with 20 uncovered and zero
+untested/timeouts. Lock Redis was not changed or newly retested in this slice.
+Queue's strict 90% mutation target remains open as recorded above. Consumer
+changes remain on their unification branches; no main merge or release occurred.
