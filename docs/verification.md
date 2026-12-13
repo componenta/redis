@@ -1099,3 +1099,157 @@ at tree `f73c35de7dea94c59f33ce41cb261e9bafa80f7c`. Its preceding revision
 mutations, with 20 uncovered and zero untested/timeouts. Rate Limiter Redis
 and Lock Redis were not changed or newly retested in this slice. All migrations
 remain on their unification branches; no main merge or release occurred.
+
+## Lock script reuse and Queue review follow-up — 2026-12-13
+
+Lock Redis revision
+[`a4e0f0ae9a97b430535d571086e003224bcc4485`](https://github.com/componenta/lock-redis/commit/a4e0f0ae9a97b430535d571086e003224bcc4485)
+reuses one immutable RedisScript after the first successful load of its packaged
+4,224-byte Lua source. The cache belongs to the consuming adapter, where the
+package lifetime is known; the shared Redis API and generic script value are
+unchanged. A private typed loader retains the existing source-read validation
+and LockException. PHP-width, namespace and PID checks still precede cache
+access. Executor, keyspace, PID and busy state remain per manager, and
+reservesTransportErrors stays false.
+
+The immutable script contains no transport resource, ownership capability or
+tenant state. Lua bytes, stored keys, public signatures, lease transitions,
+dependencies, tests and workflow thresholds are unchanged. Cache lifetime is
+one PHP execution, including the period after managers have been released;
+ordinary request state is not a shared cross-request cache. Long-running
+workers must restart when the package is updated. The consumer's English and
+Russian usage guides now explain that creating another manager does not reload
+the Lua file after a successful initial load. Retry after an initial load
+failure is preserved by the lazy assignment; this is a source-review finding,
+not a newly executed missing-file diagnostic.
+
+The existing baseline and final candidate each passed 26 Pest tests / 199
+assertions, 16 portable cases, six fork groups, PHPStan MAX and strict Composer
+validation. Portable cases overlap Pest and are not added as unique tests.
+All 31 selected source/test/resource/manifest/workflow hashes were stable
+during the final gate. The precise accepted manager SHA256 is
+`7781980a6e65a7711b0aa2bf46a683b69b919270872137a4068674a3d3cd49d2`.
+The local environment was restored from existing tooling with exact Lock,
+Clock and Redis CI fixtures, without Composer install/update or version changes.
+Its PHP lacks ext-redis, so the mixed Predis/native profile was not counted
+locally and remains part of the exact candidate CI acceptance below.
+
+The initial cache prototype exposed a PHPStan mixed-to-RedisScript assignment
+finding after its behavior suites passed. The private typed loader and lazy
+null-coalescing assignment resolve that finding. The final source was then
+remeasured and the same existing gates repeated. A separate first benchmark
+attempt had stopped before construction because the dependency bootstrap
+overwrote the source selector's local prefix; an isolated require scope fixed
+that harness defect. Both intermediate failures are recorded without a
+production behavior RED or accepted performance sample being invented.
+
+The constructor comparison uses nine alternating pairs, 5,000 measured
+constructions per profile per revision, separate PHP processes, real owned
+objects and an external executor that rejects any attempted operation. PHP
+8.5.13 CLI is 64-bit, with OPcache CLI, JIT and coverage disabled. The default
+profile omits namespace; the prepared profile cycles sixteen prebuilt strings.
+The final source, Lua and benchmark identities remained stable.
+
+| Repeated construction, median of batch means | Baseline | Final candidate |
+| --- | --- | --- |
+| Default namespace | 2,188.361 ns | 278.8722 ns |
+| Prepared namespaces | 2,233.6566 ns | 299.8032 ns |
+
+The measured batches include assignment/destruction of the preceding manager.
+First-manager observations are recorded separately after definitions/inputs
+are loaded; the operating-system file cache was not flushed. No cold-start,
+lease-operation, EVAL or network performance improvement is claimed. Existing
+callers commonly reuse one manager and may see no practical benefit.
+
+For 512 retained managers, PHP allocation deltas including warmup and the
+retaining array fell from 4,444,712 to 218,128 bytes in the default profile and
+from 4,452,904 to 226,320 bytes in the prepared profile. These deltas start
+after definitions, inputs and provenance metadata: the single-manager delta
+increases by 408 bytes, while the initial default-profile allocation differs
+by another 1,760 bytes outside that delta. This is not the complete process or
+package overhead. After releasing managers the measured residual difference
+is 8,680 bytes; a common 8,192-byte residual at 512 managers was not
+isolated. No RSS or leak-freedom conclusion follows from these readings.
+
+The consumer publishes the
+[benchmark and method](https://github.com/componenta/lock-redis/blob/a4e0f0ae9a97b430535d571086e003224bcc4485/benchmarks/README.md),
+[all timing and memory results](https://github.com/componenta/lock-redis/blob/a4e0f0ae9a97b430535d571086e003224bcc4485/docs/evidence/constructor-comparison-2026-12-13.json)
+and [contract acceptance](https://github.com/componenta/lock-redis/blob/a4e0f0ae9a97b430535d571086e003224bcc4485/docs/verification.md#shared-lease-script-construction--2026-12-13).
+The full process-report SHA256 is
+`5e91d0e5017353a7f2a48153bb82122f9866f8d6c7965419b8a4431716088f9d`.
+Ordinary independent reviews checked ownership, lifetime, measurement scope,
+all 52 process results and final acceptance evidence. The work uses PHP Pro,
+Pest Testing, the verified original TDD snapshot and Design Software Interfaces;
+it is a behavior-preserving optimization with GREEN baseline evidence.
+
+The exact Lock revision passed all eleven jobs across its four normal push
+workflows on attempt one:
+[PHP/server verification](https://github.com/componenta/lock-redis/actions/runs/49113124149),
+[phpredis compatibility](https://github.com/componenta/lock-redis/actions/runs/49113124184),
+[mutation diagnostics](https://github.com/componenta/lock-redis/actions/runs/49113124117)
+and [load diagnostics](https://github.com/componenta/lock-redis/actions/runs/49113124125).
+No manual dispatch or rerun was used. All six PHP 8.4/8.5 and Redis 7.0/7.4/8.4
+jobs passed the existing 26-case / 199-assertion Pest suite and the real mixed
+Predis/native profile with ten cases / 64 assertions. The native driver matrix
+also passed for phpredis 6.1.0, 6.2.0 and 6.3.0. This supplies the real-driver
+and server evidence that was unavailable in the local PHP runtime.
+
+| Exact Lock candidate CI result | Observed value |
+| --- | --- |
+| Adapter executable PHP lines | 107/113 = 94.69%, from 20 process reports |
+| Strict PHP mutation | 117 detected / 123 generated = 95.1219512% |
+| Surviving PHP mutations | Six, all retained in the denominator |
+| Named Lua faults | 20 detected / 20 |
+| Load correctness | 16 clients, 6,400 critical sections, 1,600 writes and 4,800 reads; no incompatible overlap or lost updates |
+
+The preceding source had 105/111 executable lines and 117/122 PHP detections.
+The new mutation is an AssignCoalesce change at RedisLeaseManager line 51:
+it replaces lazy reuse with unconditional loadScript() assignment on every
+construction. Its exact patch is printed in the raw mutation log; that log
+does not supply a mutant ID. It remains a survivor, with no exclusion, invented
+identifier, equivalence certification or manual detection credit. The other
+five survivor changes still match the preceding records despite moved line
+offsets and surrounding context. No errors or timeouts are credited as kills.
+The named Lua set is not exhaustive Lua mutation coverage; the PHP metrics
+cover the adapter rather than the shared Redis transport. The normal load
+workflow is separate from the constructor comparison and does not establish
+an operation-latency improvement from this cache.
+
+Queue's separate documentation-only revision
+[`c363bf32070e6eb1369b4964cd8dd036e7aaf772`](https://github.com/componenta/queue/commit/c363bf32070e6eb1369b4964cd8dd036e7aaf772)
+records source-level analysis of two backoff numeric-cast variants. On the
+reviewed reachable path and official PHP 8.5.13 Zend implementation, removing
+the initial float cast moves the same conversion to the first mandatory
+float multiplication; removing the integer-bound cast moves the same conversion
+to the mixed float/integer comparison. The production casts remain unchanged.
+The analysis is limited to the reviewed 64-bit binary64 model, without a new
+runtime/JIT/floating-point-environment matrix or a formal all-runtime proof.
+
+The [dated Queue inventory](https://github.com/componenta/queue/blob/c363bf32070e6eb1369b4964cd8dd036e7aaf772/docs/evidence/redis-integration-mutations-2026-12-13.json)
+preserves every original entry, patch/context and raw-log provenance, plus the
+prior review counts and inventory hash. Current dispositions are 52 not
+promoted after source review, 15 open, 24 prior without new execution and one
+allocation-only difference. The fifteen open entries comprise ten timing,
+three native date-reconstruction and two early JSON materialization variants.
+These are review counts: official UNTESTED remains 92 and no detection credit
+or exclusion is introduced.
+
+Exact Queue [CI 49111967159](https://github.com/componenta/queue/actions/runs/49111967159)
+passed all four jobs on attempt one. Each Redis 6.2/7.4/8.4 profile reported
+491 tests / 5,134 assertions, no skips, 99.0% line coverage, PHPStan without
+errors and zero style changes in 108 files. Official mutation counts remain
+1,289 detected / 1,454 generated, with 92 UNTESTED, 66 UNCOVERED and seven
+timeouts: 88.6519945% strict, twenty further detections needed for 90%. The
+normal migration benchmark also passed; no new performance effect follows
+from the documentation update. Source, tests, dependencies and workflows
+remain identical to the preceding Queue revision.
+
+This central follow-up changes documentation only. Redis source remains at
+tree `f73c35de7dea94c59f33ce41cb261e9bafa80f7c`, identical to the consumer pin.
+The preceding exact central revision `67314643f807da2418092b990fd4d7447686ee74`
+passed all five jobs in
+[CI 49109408314](https://github.com/componenta/redis/actions/runs/49109408314):
+314 cases / 1,919 assertions, 95.2% line coverage, and 1,452/1,472 detected
+mutations with 20 uncovered and zero untested/timeouts. Rate Limiter Redis was
+not changed or newly retested in this slice. All migrations remain on their
+unification branches; no main merge or release occurred.
