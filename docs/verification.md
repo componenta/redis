@@ -738,3 +738,92 @@ credit is used. The remaining strict 90% target requires nine further detections
 at this denominator (1,298 required). The 80 untested, 66 uncovered and seven
 timeout entries remain part of the full scope. Neither allowed-policy controls
 nor source-level reasoning remove them from that denominator.
+
+## Consumer contract follow-up — 2026-12-13
+
+### Queue: immutable date snapshots
+
+Revision
+[`ebf632f9e38987617b632d82513f777d4ee36309`](https://github.com/componenta/queue/commit/ebf632f9e38987617b632d82513f777d4ee36309)
+fixes one shared public-value defect in `DeliveryMetadata::receivedAt`,
+`LeaseSnapshot::expiresAt` and `FailureSummary::failedAt`. The constructors
+copied incoming dates, but reads returned their retained native date objects.
+Reinitializing a returned `DateTimeImmutable` therefore changed an ostensibly
+immutable timestamp, including the metadata retained by a Redis delivery.
+
+The repaired values retain their constructor signatures, validation and typed
+public field names. Get-only date properties now return native copies from
+private readonly snapshots, retaining the instant, microseconds and timezone.
+Other fields remain individually readonly; a shared internal write guard keeps
+the values closed to additional writes. PHP property hooks require changing
+these three class declarations from readonly classes to final classes with
+readonly stored state. Native serialized layout changes, while same-version
+value round trips and ordinary clone remain usable. There is no old native
+payload compatibility or stable native persistence-format claim. Date reads
+allocate a copy, so this is not presented as a speed optimization.
+
+Three sequential TDD slices each observed the intended timestamp mismatch
+(one failed assertion), then passed the same two assertions after the minimal
+repair of that value class. The Redis case observes held metadata and a repeated
+public delivery read, with acknowledgement and cleanup completed before its
+assertions. Twelve supplemental cases were GREEN from their first execution:
+clone/native round trips, public PHP and decoded JSON projections, valid-typed
+forbidden writes, date unset and constructor-reentry state preservation. Reentry
+allows either an Error or a no-op rather than freezing an unspecified exception
+policy. These new regression and compatibility tests do not inspect private
+state, require date identity, pin field order or compare native serialized bytes.
+
+Final local acceptance passed **485 tests / 5,103 assertions**, no skips,
+PHPStan MAX and coding style (zero changes in 108 files). A separate complete
+PCOV run passed the same suite at **99.0% line coverage**; the three value
+classes and shared guard each have 100% line coverage. Manifest validation,
+installed platform checks and the basic example passed. All 104 source, test
+and configuration hashes stayed unchanged during acceptance. Installed Redis
+20/20 source files and Clock 29/29 source files match the existing CI pins
+`5b6419b56e24c0f20a1b9b9a358cb052ba431882` and
+`3b99b84b23201e592960ef852da3a824b3e8703f`.
+
+The Queue
+[verification record](https://github.com/componenta/queue/blob/ebf632f9e38987617b632d82513f777d4ee36309/docs/verification.md#immutable-date-snapshots--2026-12-13)
+contains the exact RED/GREEN sequence, test hashes, final acceptance and
+representation limits. PHP Pro 1.1.3, Pest Testing 1.4.5, Design Software
+Interfaces 1.1.1 and the five verified original TDD files guided the work.
+Independent ordinary production and test reviews found no blocker.
+
+Shared Redis source, Redis/Clock dependency pins, message codec, stored Redis
+wire formats and settlement authority are unchanged. No production or test
+changes were made to Rate Limiter Redis or Lock Redis in this follow-up. All
+consumer changes remain on their unification branches; no main merge or
+release was performed.
+
+Published Queue [CI 49100127929](https://github.com/componenta/queue/actions/runs/49100127929)
+passed all four jobs. Redis 6.2, 7.4 and 8.4 each passed 485 tests / 5,103
+assertions, no skips, PHPStan MAX, style, the basic example and 99.0% line
+coverage. The paired Redis migration benchmark passed as well; this run is
+not evidence of a stable latency improvement. Raw core logs are jobs
+`151036098664`, `151036098731` and `151036098699`, respectively.
+
+| Complete Queue mutation scope | Parent `ff86dee` | Accepted `ebf632f` |
+| --- | ---: | ---: |
+| Generated | 1,442 | 1,454 |
+| Detected | 1,289 | 1,289 |
+| Untested | 80 | 92 |
+| Uncovered | 66 | 66 |
+| Timeout, not counted as detected | 7 | 7 |
+| Strict detected/generated | 89.39% | **88.65%** |
+| Pest display, including timeout | 89.88% | 89.13% |
+
+The complete UNTESTED ID comparison retains all 80 preceding entries and adds
+exactly 12, all in the new write guard's error-message concatenation:
+four each of `ConcatRemoveLeft`, `ConcatRemoveRight` and `ConcatSwitchSides`.
+They change diagnostic text rather than the thrown Error type or snapshot
+state. The tests verify rejection and preserved state without declaring exact
+diagnostic prose to be a new public contract. These entries remain in the
+denominator; they are not excluded or manually credited as detected. The
+aggregate detected count did not increase, even though separate genuine
+RED/GREEN regressions established the timestamp defect and its repair.
+
+Strict 90% remains an open Queue gate. At the new denominator it requires
+1,309 detections, twenty more than observed. The parent revision's nine-case
+gap belongs to its older source scope. No timeout credit, survivor exclusion,
+runner modification or score-threshold change was used.
