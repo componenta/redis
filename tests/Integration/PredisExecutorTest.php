@@ -109,21 +109,24 @@ test('a complete Redis error preserves its code and leaves the transport synchro
     }
 })->group('redis-integration', 'predis-integration');
 
-test('a script error after mutation is indeterminate and does not undo or repeat the mutation', function (): void {
+test('a script error after mutation is indeterminate and does not undo or repeat the mutation', function (
+    string $token,
+    ?string $expectedCode,
+): void {
     $executor = new PredisExecutor(componentaPredisParameters());
     $key = 'componenta:redis:test:' . bin2hex(random_bytes(16));
     try {
         $scripts = new RedisScriptExecutor($executor);
-        $mutation = new RedisScript('redis.call("INCR", KEYS[1]); return redis.error_reply("ERR test failure")');
+        $mutation = new RedisScript('redis.call("INCR", KEYS[1]); return redis.error_reply(ARGV[1])');
         $observed = null;
         try {
-            $scripts->executeScript($mutation, [$key], [], RedisOperationEffect::MayMutate);
+            $scripts->executeScript($mutation, [$key], [$token . ' test failure'], RedisOperationEffect::MayMutate);
         } catch (RedisIndeterminateException $error) {
             $observed = $error;
         }
 
         expect($observed)->toBeInstanceOf(RedisIndeterminateException::class)
-            ->and($observed->serverErrorCode)->toBe('ERR')
+            ->and($observed->serverErrorCode)->toBe($expectedCode)
             ->and($executor->execute('GET', [$key], RedisOperationEffect::ReadOnly, [$key]))->toBe('1');
     } finally {
         try {
@@ -132,7 +135,10 @@ test('a script error after mutation is indeterminate and does not undo or repeat
             $executor->close();
         }
     }
-})->group('redis-integration', 'predis-integration');
+})->with([
+    'standard code' => ['ERR', 'ERR'],
+    'invalid suffix' => ['BUSYGROUP-INVALID', null],
+])->group('redis-integration', 'predis-integration');
 
 test('a nested server error is not returned as a successful RESP2 value', function (): void {
     $executor = new PredisExecutor(componentaPredisParameters());

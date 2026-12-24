@@ -85,14 +85,6 @@ test('real Redis TLS validates the CA and peer identity and supports mutual TLS'
     }
 });
 
-test('TLS options reject configurations that cannot authenticate the connection', function (): void {
-    $file = __FILE__;
-    expect(fn () => new RedisSocketExecutor(tlsCaFile: $file))->toThrow(InvalidArgumentException::class);
-    expect(fn () => new RedisSocketExecutor(tls: true, tlsCaFile: $file . '.missing'))->toThrow(InvalidArgumentException::class);
-    expect(fn () => new RedisSocketExecutor(tls: true, tlsClientKey: $file))->toThrow(InvalidArgumentException::class);
-});
-
-
 test('an unresponsive TLS peer cannot consume the default PHP socket timeout', function (float $connectTimeout): void {
     if (getenv('REDIS_TLS_ENDPOINT') === false || !function_exists('pcntl_fork')) {
         throw new RuntimeException('Requires TLS test environment and pcntl.');

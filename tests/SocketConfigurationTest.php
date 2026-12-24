@@ -40,6 +40,27 @@ test('equivalent IPv6 endpoint spellings have a canonical socket identity', func
     ['redis.internal:6379', 'redis.internal:6379'],
 ]);
 
+test('numeric aliases cannot enter the Redis endpoint allowlist as DNS identities', function (string $host): void {
+    expect(fn () => new RedisSocketExecutor($host . ':6379'))->toThrow(InvalidArgumentException::class);
+    expect(fn () => new RedisSocketExecutor(cluster: true, clusterNodes: [$host . ':6380']))
+        ->toThrow(InvalidArgumentException::class);
+})->with([
+    '127.1', '127.0.1', '127.000.0.1', '127.0.0.01',
+    '2130706433', '0x7f000001', '0X7F000001', '017700000001',
+    '0x7f.0.0.1', '0177.1', '127.0.0.1.', '127.1.',
+    'redis..example', '-redis.example', 'redis-.example', '.',
+    'redis-.', 'redis.example-.', '9--.',
+    "127.0.0.1\0junk", "redis\0.example", "redis\n.example", 'redis/example',
+    str_repeat('a',64) . '.example',
+]);
+
+test('TLS options reject configurations that cannot authenticate the connection', function (): void {
+    $file = __FILE__;
+    expect(fn () => new RedisSocketExecutor(tlsCaFile: $file))->toThrow(InvalidArgumentException::class);
+    expect(fn () => new RedisSocketExecutor(tls: true, tlsCaFile: $file . '.missing'))->toThrow(InvalidArgumentException::class);
+    expect(fn () => new RedisSocketExecutor(tls: true, tlsClientKey: $file))->toThrow(InvalidArgumentException::class);
+});
+
 test('valid literal and DNS hosts retain their exact configured identity', function (string $host): void {
     $executor = new RedisSocketExecutor($host . ':6379');
     expect($executor->__debugInfo()['seed'])->toBe($host . ':6379');

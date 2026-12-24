@@ -218,11 +218,7 @@ final class RedisSocketExecutor implements RedisScriptExecutorInterface
             if (is_array($reply) && array_is_list($reply)) {
                 return $reply;
             }
-            $code = null;
-            if ($reply instanceof RedisError) {
-                $token = explode(' ', $reply->message, 2)[0];
-                $code = preg_match('/\A[A-Z][A-Z0-9_]{0,31}\z/', $token) === 1 ? $token : null;
-            }
+            $code = $reply instanceof RedisError ? RedisError::codeFromMessage($reply->message) : null;
             if ($reply instanceof RedisError && $script->reservesTransportErrors) {
                 $message = $reply->message;
                 // The caller guarantees reserved top-level errors cannot originate
@@ -276,7 +272,6 @@ final class RedisSocketExecutor implements RedisScriptExecutorInterface
                 }
                 // These complete top-level server rejections precede execution
                 // of our trusted script. Never retry them automatically.
-                $code = explode(' ', $message, 2)[0];
                 if (in_array($code, ['READONLY', 'MASTERDOWN', 'CLUSTERDOWN', 'TRYAGAIN',
                     'LOADING', 'BUSY', 'NOREPLICAS', 'MISCONF', 'NOAUTH', 'NOPERM', 'DENIED'], true)) {
                     if (in_array($code, ['READONLY', 'MASTERDOWN', 'CLUSTERDOWN', 'NOAUTH', 'DENIED'], true)) {

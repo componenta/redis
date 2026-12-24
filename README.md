@@ -62,7 +62,7 @@ Expected execution failures extend Exception\RedisExecutionException:
 - RedisReadFailedException: no confirmed successful reply to a read-only operation.
 - RedisIndeterminateException: a mutation may have applied fully or partially; do not automatically replay.
 
-The exception retains its previous cause and an optional serverErrorCode. A server error code alone does not establish that a mutation did not execute.
+The exception retains its previous cause and an optional serverErrorCode. Predis and the native socket transport expose the first space-delimited token of a complete error only when it matches `[A-Z][A-Z0-9_]{0,31}`. Otherwise the code is `null`. A server error code alone does not establish that a mutation did not execute.
 
 ## PhpRedis transport
 

@@ -13,6 +13,7 @@ use Componenta\Redis\Exception\RedisReadFailedException;
 use Componenta\Redis\RedisExecutorInterface;
 use Componenta\Redis\RedisOperationEffect;
 use Componenta\Redis\Transport\Internal\PredisResp2Connection;
+use Componenta\Redis\Transport\Internal\RedisError;
 use InvalidArgumentException;
 use LogicException;
 use Predis\Client;
@@ -165,9 +166,8 @@ final class PredisExecutor implements RedisExecutorInterface
     private static function normalize(mixed $reply, RedisOperationEffect $effect): string|int|array|null
     {
         if ($reply instanceof ErrorInterface) {
-            $type = $reply->getErrorType();
-            $code = preg_match('/\A[A-Z][A-Z0-9_]{0,31}\z/', $type) === 1 ? $type : null;
-            throw self::failure($effect, $code, new ServerException($reply->getMessage()));
+            $message = $reply->getMessage();
+            throw self::failure($effect, RedisError::codeFromMessage($message), new ServerException($message));
         }
 
         if ($reply instanceof Status) {

@@ -8,7 +8,7 @@
         "php-64bit": "*"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
+        "pestphp/pest": "^4.0 || ^5.5",
         "phpstan/phpstan": "^2.1",
         "predis/predis": "^3.8"
     },
@@ -37,5 +37,11 @@
         "ext-redis": "Optional PhpRedisExecutor requires phpredis >=6.1 <7.0 on a compatible PHP runtime.",
         "predis/predis": "Optional PredisExecutor requires Predis 3.8 or a compatible later 3.x release.",
         "ext-openssl": "Required only for TLS in RedisSocketExecutor."
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.0.x-dev",
+            "dev-dev": "1.0.x-dev"
+        }
     }
 }

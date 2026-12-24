@@ -32,22 +32,29 @@ test('the native socket executor returns the real bounded RESP2 script result wi
     }
 })->group('redis-integration', 'socket-integration');
 
-test('unclassified script failures after a mutation are indeterminate without a replay', function (string $code): void {
+test('unclassified script failures after a mutation are indeterminate without a replay', function (
+    string $token,
+    ?string $expectedCode,
+    bool $reserved,
+): void {
     $endpoint = componentaSocketEndpoint();
     $executor = new RedisSocketExecutor($endpoint);
     $observer = new PredisExecutor(['host' => '127.0.0.1', 'port' => (int) substr($endpoint, strrpos($endpoint, ':') + 1)]);
     $key = 'componenta:redis:test:' . bin2hex(random_bytes(16));
     try {
-        $script = new RedisScript('redis.call("INCR", KEYS[1]); return redis.error_reply(ARGV[1])');
+        $script = new RedisScript(
+            'redis.pcall("INCR", KEYS[1]); return redis.error_reply(ARGV[1])',
+            reservesTransportErrors: $reserved,
+        );
         $failure = null;
         try {
-            $executor->executeScript($script, [$key], [$code . ' test failure'], RedisOperationEffect::MayMutate);
+            $executor->executeScript($script, [$key], [$token . ' test failure'], RedisOperationEffect::MayMutate);
         } catch (RedisIndeterminateException $error) {
             $failure = $error;
         }
 
         expect($failure)->toBeInstanceOf(RedisIndeterminateException::class)
-            ->and($failure->serverErrorCode)->toBe($code)
+            ->and($failure->serverErrorCode)->toBe($expectedCode)
             ->and($observer->execute('GET', [$key], RedisOperationEffect::ReadOnly, [$key]))->toBe('1');
     } finally {
         try {
@@ -57,7 +64,16 @@ test('unclassified script failures after a mutation are indeterminate without a 
             $observer->close();
         }
     }
-})->with(['ERR', 'READONLY', 'NOSCRIPT'])->group('redis-integration', 'socket-integration');
+})->with([
+    'ordinary error' => ['ERR', 'ERR', false],
+    'script reports READONLY' => ['READONLY', 'READONLY', false],
+    'script reports NOSCRIPT' => ['NOSCRIPT', 'NOSCRIPT', false],
+    'invalid ordinary code' => ['invalid', null, false],
+    'lowercase cached code' => ['invalid', null, true],
+    'punctuation in cached code' => ['BAD-CODE', null, true],
+    'maximum cached code' => [str_repeat('A', 30) . '_1', str_repeat('A', 30) . '_1', true],
+    'oversized cached code' => [str_repeat('B', 33), null, true],
+])->group('redis-integration', 'socket-integration');
 
 test('explicit trusted-script cache recovery executes the actual mutation exactly once per call', function (): void {
     $executor = new RedisSocketExecutor(componentaSocketEndpoint());
