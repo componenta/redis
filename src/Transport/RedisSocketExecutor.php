@@ -13,6 +13,13 @@ use Componenta\Redis\RedisScript;
 use Componenta\Redis\RedisScriptExecutorInterface;
 use Componenta\Redis\Transport\Internal\{DnsName, RedisError, RespConnection};
 
+use function in_array;
+use function preg_match;
+use function str_contains;
+use function str_ends_with;
+use function str_starts_with;
+use function substr;
+
 /**
  * Primary-only bounded script executor. Reuses connections per process;
  * replay after proven non-execution requires an explicit script error contract.

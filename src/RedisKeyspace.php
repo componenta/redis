@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Redis;
 
+use function str_contains;
+
 /** Explicit byte-preserving composition of a Redis keyspace. */
 final readonly class RedisKeyspace
 {

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Redis\Transport\Internal;
 
+use function preg_match;
+use function str_ends_with;
+
 /** @internal Reference DNS identities must not be interpreted as legacy numeric IPs by the socket resolver. */
 final class DnsName
 {

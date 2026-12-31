@@ -25,6 +25,10 @@ use Predis\Response\Status;
 use RuntimeException;
 use Throwable;
 
+use function class_exists;
+use function in_array;
+use function preg_match;
+
 /** Owns one synchronous RESP2 connection, without client-level retry or redirection. */
 final class PredisExecutor implements RedisExecutorInterface
 {

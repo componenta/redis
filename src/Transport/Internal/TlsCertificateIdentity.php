@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace Componenta\Redis\Transport\Internal;
 
+use function str_contains;
+use function str_ends_with;
+use function str_starts_with;
+use function strpos;
+use function strtolower;
+use function substr;
+
 /**
  * @internal Supplemental typed SAN identity check (RFC 9525).
  *

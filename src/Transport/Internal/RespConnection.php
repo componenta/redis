@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 namespace Componenta\Redis\Transport\Internal;
 
+use function implode;
+use function max;
+use function preg_match;
+use function str_ends_with;
+use function str_starts_with;
+use function strpos;
+use function substr;
+use function trim;
+
 /** @internal Narrow bounded RESP2 transport for bounded Redis script replies. */
 final class RespConnection
 {

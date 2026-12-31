@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Redis;
 
+use function strpos;
+use function substr;
+
 /** Redis Cluster CRC16/XMODEM slot calculation. */
 final class RedisHashSlot
 {

@@ -8,6 +8,10 @@ use Predis\Connection\CompositeStreamConnection;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 
+use function min;
+use function str_ends_with;
+use function substr;
+
 /** @internal Retains Predis's RESP2 codec, requiring complete transport frames. */
 final class PredisResp2Connection extends CompositeStreamConnection
 {

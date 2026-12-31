@@ -671,21 +671,17 @@ test('continuous reply progress cannot renew the absolute command deadline', fun
             if ($ready === false) {
                 throw new RuntimeException('Cannot observe the client connection.');
             }
-            if ($ready > 0) {
-                if ($ready !== 1 || $read[0] !== $connection
-                    || fread($connection, 1) !== '' || !feof($connection)) {
-                    throw new RuntimeException('Client replayed a command instead of closing.');
-                }
-                return;
+            if ($ready > 0 && ($ready !== 1 || $read[0] !== $connection)) {
+                throw new RuntimeException('Client opened another connection instead of closing.');
             }
-            if (@fwrite($connection, 'x') !== 1) {
-                // A close can race with the preceding select. Only actual
-                // client EOF, never an arbitrary write failure, passes.
+            if ($ready > 0 || @fwrite($connection, 'x') !== 1) {
+                // A close can race with a write. A TCP reset can make fread
+                // return false, so require EOF and reject any received byte.
                 $byte = @fread($connection, 1);
                 if (($byte === '' || $byte === false) && feof($connection)) {
                     return;
                 }
-                throw new RuntimeException('Unexpected fixture write failure.');
+                throw new RuntimeException('Expected client EOF without a replayed command.');
             }
         }
         fwrite($connection, "\r\n");
